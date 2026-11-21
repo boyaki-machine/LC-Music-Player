@@ -101,7 +101,11 @@ public struct ExtensionView: View {
                         if section == .playlist { openCurrent() }
                         else if section == .source { sourceID = nil; originID = nil }
                     } label: {
-                        Text(section.rawValue).font(.ui(12)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        // Icon beside the title; a long translated title shrinks before it truncates.
+                        HStack(spacing: 4) {
+                            ExtensionTabIcon(section: section, size: 11)
+                            Text(section.rawValue).font(.ui(12)).lineLimit(1).minimumScaleFactor(0.7)
+                        }.frame(maxWidth: .infinity).padding(.vertical, 6)
                             .overlay(alignment: .bottom) { if presentation.section == section { Rectangle().fill(Color(red: 0.66, green: 0.85, blue: 0.74)).frame(height: 1) } }
                     }.buttonStyle(.plain).foregroundStyle(presentation.section == section ? Color.white.opacity(0.9) : Color.white.opacity(0.6))
                         .accessibilityLabel(section.rawValue).accessibilityAddTraits(presentation.section == section ? .isSelected : [])
