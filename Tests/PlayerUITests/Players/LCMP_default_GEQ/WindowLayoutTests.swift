@@ -99,4 +99,39 @@ struct WindowLayoutTests {
         }
         #expect(!model.extensionVisible)
     }
+    /// The extension's height survives a relaunch: a new presentation reads what the last one saved.
+    @Test @MainActor func extensionHeightIsKeptAcrossLaunches() {
+        let preferences = MemoryPreferences()
+        let presentation = PlayerPresentation(preferences: preferences)
+        #expect(presentation.extensionHeight == WindowLayout.extensionSize.height)
+        presentation.setExtensionHeight(512)
+        #expect(presentation.extensionHeight == 512)
+        #expect(PlayerPresentation(preferences: preferences).extensionHeight == 512)
+        presentation.setExtensionHeight(WindowLayout.minimumExtensionHeight)
+        #expect(PlayerPresentation(preferences: preferences).extensionHeight == WindowLayout.minimumExtensionHeight)
+    }
+    @Test @MainActor func invalidStoredExtensionHeightFallsBackToDefault() {
+        let fallback = WindowLayout.extensionSize.height
+        for stored: Any? in [nil, Double.nan, Double.infinity, -Double.infinity, 0, 239.5, "480", true] {
+            let preferences = MemoryPreferences()
+            preferences.set(stored, forKey: PlayerPresentation.extensionHeightKey)
+            #expect(PlayerPresentation(preferences: preferences).extensionHeight == fallback, "\(String(describing: stored))")
+        }
+        for stored: Any in [240, 480.5, NSNumber(value: 720)] {
+            let preferences = MemoryPreferences()
+            preferences.set(stored, forKey: PlayerPresentation.extensionHeightKey)
+            #expect(PlayerPresentation(preferences: preferences).extensionHeight == CGFloat((stored as? NSNumber)?.doubleValue ?? 0))
+        }
+    }
+    /// The layout shrinks the window on a short screen but leaves the saved height alone.
+    @Test @MainActor func shortScreenDoesNotOverwriteSavedHeight() {
+        let preferences = MemoryPreferences()
+        let presentation = PlayerPresentation(preferences: preferences)
+        presentation.setExtensionHeight(600)
+        let screen = CGRect(x: 0, y: 0, width: 800, height: 450)
+        let frames = WindowLayout.frames(main: CGRect(x: 100, y: 100, width: 360, height: 210), visible: screen, expanded: true,
+                                         extensionHeight: presentation.extensionHeight)
+        #expect(frames.extensionWindow.height < 600)
+        #expect(PlayerPresentation(preferences: preferences).extensionHeight == 600)
+    }
 }

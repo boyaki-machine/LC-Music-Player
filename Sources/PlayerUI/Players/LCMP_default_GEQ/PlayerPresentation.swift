@@ -37,6 +37,10 @@ public final class PlayerPresentation {
     /// Hides the songs already in the playlist on the add screen. Off by default; the choice is kept.
     public private(set) var hidesAddedTracks: Bool
     static let hidesAddedTracksKey = "hideAddedTracks"
+    /// The macOS extension window's chosen height, kept across launches. The layout still shrinks
+    /// the window to fit a smaller screen without changing this value.
+    @ObservationIgnored public private(set) var extensionHeight: CGFloat
+    static let extensionHeightKey = "extensionHeight"
     /// Keeps the screen on while the animation is watched; nil where the screen has no auto-lock (the Mac).
     @ObservationIgnored public let alwaysOnDisplay: AlwaysOnDisplay?
     public var visualizationVisible = true {
@@ -53,6 +57,18 @@ public final class PlayerPresentation {
         visualizationDesign = (preferences.object(forKey: VisualizationDesign.preferenceKey) as? String)
             .flatMap(VisualizationDesign.init(rawValue:)) ?? .fluorescentLED
         hidesAddedTracks = preferences.bool(forKey: Self.hidesAddedTracksKey)
+        extensionHeight = Self.validExtensionHeight(preferences.object(forKey: Self.extensionHeightKey))
+    }
+    /// A missing, non-numeric, non-finite or too small stored value falls back to the default height.
+    static func validExtensionHeight(_ stored: Any?) -> CGFloat {
+        guard let number = stored as? NSNumber else { return WindowLayout.extensionSize.height }
+        let height = CGFloat(number.doubleValue)
+        return height.isFinite && height >= WindowLayout.minimumExtensionHeight ? height : WindowLayout.extensionSize.height
+    }
+    public func setExtensionHeight(_ height: CGFloat) {
+        guard height != extensionHeight else { return }
+        extensionHeight = height
+        preferences.set(Double(height), forKey: Self.extensionHeightKey)
     }
     public func setHidesAddedTracks(_ hides: Bool) {
         hidesAddedTracks = hides
