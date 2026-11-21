@@ -40,7 +40,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var activePanel: NSSavePanel?
     private let shutdownLog = Logger.shutdown
     private var quitRequestedAt: ContinuousClock.Instant?
-    private var preferredExtensionHeight = WindowLayout.extensionSize.height
     private var editingShortcuts: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -86,13 +85,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         arranging = true
         defer { arranging = false }
         let frames = WindowLayout.frames(main: mainWindow.frame, visible: screen.visibleFrame, expanded: presentation.extensionVisible,
-                                         extensionHeight: preferredExtensionHeight)
+                                         extensionHeight: presentation.extensionHeight)
         mainWindow.setFrame(frames.main, display: true)
         extensionWindow.setFrame(frames.extensionWindow, display: true)
     }
     private func resizeExtension(to height: CGFloat) {
         guard presentation.extensionVisible, let screen = mainWindow.screen ?? NSScreen.main else { return }
-        preferredExtensionHeight = WindowLayout.resizedExtensionHeight(height, main: mainWindow.frame, visible: screen.visibleFrame)
+        presentation.setExtensionHeight(WindowLayout.resizedExtensionHeight(height, main: mainWindow.frame, visible: screen.visibleFrame))
         arrange()
     }
     private func showPlayer() {
