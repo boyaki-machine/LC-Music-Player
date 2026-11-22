@@ -618,9 +618,16 @@ extension AudioEngineBackend {
 /// Owns the decoder after a run starts. Decoding and scheduling happen only on `queue`,
 /// never on the render thread; a bounded set of buffers is reused, so memory does not
 /// grow with the length of the track. Only Sendable events leave this object.
+///
+/// The player holds about two seconds of audio ahead of the output. When the screen locks, iOS
+/// renders in slices of 4096 frames, and the system's own work around the lock can delay the
+/// queue; a shorter look-ahead (0.8 seconds, leaving about 0.5) left little room for that.
 final class PCMFeeder: @unchecked Sendable {
-    static let bufferCount = 4
+    static let bufferCount = 10
     static let bufferSeconds = 0.2
+    /// Buffers filled before playback starts; the rest follow at once on `queue`, so a start or
+    /// a seek waits for no more decoding than with a short look-ahead.
+    static let primedCount = 4
 
     private let queue = DispatchQueue(label: "LCMP.PCMFeeder", qos: .userInitiated)
     private let decoder: any PCMDecoding
@@ -647,10 +654,15 @@ final class PCMFeeder: @unchecked Sendable {
         free = Array(buffers.indices)
     }
 
-    /// Schedules the first buffers before playback starts, so the timeline begins with audio.
+    /// Schedules the first buffers before playback starts, so the timeline begins with audio,
+    /// and the rest of the look-ahead right after.
     func prime() throws {
         guard buffers.count == Self.bufferCount else { throw PlaybackError.playbackFailed("再生用のバッファを確保できません。") }
-        try queue.sync { try fill() }
+        try queue.sync { try fill(upTo: Self.primedCount) }
+        queue.async { [self] in
+            guard !cancelled else { return }
+            do { try fill() } catch { cancelled = true; failed(error) }
+        }
     }
 
     func cancel() { queue.sync { cancelled = true } }
@@ -665,8 +677,9 @@ final class PCMFeeder: @unchecked Sendable {
 
     func close() { queue.async { try? self.decoder.close() } }
 
-    private func fill() throws {
-        while !cancelled, !endOfAudio, let index = free.popLast() {
+    /// Fills free buffers until `limit` buffers are scheduled.
+    private func fill(upTo limit: Int = bufferCount) throws {
+        while !cancelled, !endOfAudio, buffers.count - free.count < limit, let index = free.popLast() {
             let buffer = buffers[index]
             try decoder.decode(into: buffer, length: buffer.frameCapacity)
             endOfAudio = buffer.frameLength < buffer.frameCapacity || decoder.position >= decoder.length
