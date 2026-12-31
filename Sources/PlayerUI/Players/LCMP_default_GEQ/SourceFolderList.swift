@@ -209,9 +209,15 @@ struct SourceFolderSections<Row: View>: View {
     var catalog: SourceCatalogCache? = nil
     /// Room after the remove button, matching what the rows put there.
     var trailing: CGFloat = 0
+    /// Opens the first group until it is closed by hand, so that a new listener sees songs at once.
+    /// It stays the first one while the tags being read move songs into albums.
+    var opensFirst = false
+    /// Reports whether any group is open.
+    var openChanged: ((Bool) -> Void)? = nil
     @ViewBuilder var row: (LibraryTrack) -> Row
     @State private var expanded: Set<String> = []
     @State private var closedWhileSearching: Set<String> = []
+    @State private var closedFirst = false
     @State private var ownCatalog = SourceCatalogCache()
     private enum Item: Identifiable {
         case group(SourceFolderGroup, open: Bool, first: Bool)
@@ -226,16 +232,18 @@ struct SourceFolderSections<Row: View>: View {
     var body: some View {
         let searching = !SourceCatalog.terms(query).isEmpty
         let groups = (catalog ?? ownCatalog).groups(tracks, matching: query, hiding: hidden)
-        var items: [Item] = []
+        var items: [Item] = [], anyOpen = false
         for (index, group) in groups.enumerated() {
-            let open = searching ? !closedWhileSearching.contains(group.id) : expanded.contains(group.id)
+            let open = searching ? !closedWhileSearching.contains(group.id)
+                : opensFirst && index == 0 ? !closedFirst : expanded.contains(group.id)
+            anyOpen = anyOpen || open
             items.append(.group(group, open: open, first: index == 0))
             if open { items += group.tracks.map { .track($0, group: group.id) } }
         }
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(items) { item in
                 switch item {
-                case .group(let group, let open, let first): header(group, open: open, searching: searching).padding(.top, first ? 0 : 10)
+                case .group(let group, let open, let first): header(group, open: open, searching: searching, first: first).guideTarget(.firstGroup, when: first).padding(.top, first ? 0 : 10)
                 case .track(let track, _): row(track).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 26)
                 }
             }
@@ -245,8 +253,9 @@ struct SourceFolderSections<Row: View>: View {
             }
         }
         .onChange(of: query) { closedWhileSearching = [] }
+        .onChange(of: anyOpen, initial: true) { _, open in openChanged?(open) }
     }
-    private func header(_ group: SourceFolderGroup, open: Bool, searching: Bool) -> some View {
+    private func header(_ group: SourceFolderGroup, open: Bool, searching: Bool, first: Bool) -> some View {
         HStack(spacing: 6) {
             if let selection {
                 Button { SourceSelection.toggle(group.tracks, in: &selection.wrappedValue) } label: {
@@ -262,18 +271,20 @@ struct SourceFolderSections<Row: View>: View {
                 Text(songCount(group.tracks.count)).font(.ui(11)).foregroundStyle(.secondary)
             }
             .frame(minHeight: 24).contentShape(Rectangle())
-            .onTapGesture { toggle(group, open: open, searching: searching) }
+            .onTapGesture { toggle(group, open: open, searching: searching, first: first) }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
             .accessibilityValue(open ? localized("開いています", "Expanded") : localized("閉じています", "Collapsed"))
-            .accessibilityAction { toggle(group, open: open, searching: searching) }
+            .accessibilityAction { toggle(group, open: open, searching: searching, first: first) }
             if let removeFolder, group.isRemovable {
                 SourceRemoveButton(label: localized("\(group.kindName)「\(group.name)」を除外", "Remove the \(group.kindName) “\(group.name)”")) { removeFolder(group) }
             }
         }.padding(.trailing, trailing)
     }
-    private func toggle(_ group: SourceFolderGroup, open: Bool, searching: Bool) {
+    private func toggle(_ group: SourceFolderGroup, open: Bool, searching: Bool, first: Bool) {
         if searching {
             if open { closedWhileSearching.insert(group.id) } else { closedWhileSearching.remove(group.id) }
+        } else if opensFirst, first {
+            closedFirst = open
         } else {
             if open { expanded.remove(group.id) } else { expanded.insert(group.id) }
         }

@@ -11,7 +11,7 @@ import XCTest
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         app = XCUIApplication()
         // A library of its own and the extension closed.
-        app.launchArguments = ["-appLanguage", "ja", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
+        app.launchArguments = ["-appLanguage", "ja", "-firstRunGuide", "finished", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
                                "-LCMPExtension", "NO"]
         app.launch()
     }

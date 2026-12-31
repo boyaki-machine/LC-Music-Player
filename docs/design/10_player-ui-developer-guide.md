@@ -36,6 +36,8 @@ Sources/
 │       │   ├── LibraryControls.swift          リストの操作・グラス・ランダム再生・睡眠タイマー・常時表示の切替等
 │       │   ├── SourceFolderList.swift         音源のフォルダ一覧
 │       │   ├── QuickTooltip.swift             省略されたタイトルの表示
+│       │   ├── FirstRunGuide.swift            はじめての案内の進み具合・文・囲む場所
+│       │   ├── GuideOverlay.swift             はじめての案内の描画（説明・緑の枠・暗くする面）
 │       │   └── Visualization/
 │       │       ├── VisualizationDesign.swift      デザインの種類・表示名・共通の解析設定・driverの契約
 │       │       ├── VisualizationThumbnail.swift   表示タブのカードのサムネイル
@@ -75,6 +77,7 @@ Tests/PlayerUITests/
     │   ├── PreprocessingSettingsTests.swift
     │   ├── WindowLayoutTests.swift
     │   ├── FolderTooltipTests.swift
+    │   ├── FirstRunGuideTests.swift
     │   ├── VisualizationIntegrationTests.swift
     │   └── Visualization/
     │       ├── PresentationTests.swift

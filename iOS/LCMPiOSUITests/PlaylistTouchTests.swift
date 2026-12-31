@@ -14,7 +14,7 @@ import XCTest
         for i in 1...40 { try Self.silence.write(to: music.appendingPathComponent(String(format: "track-%02d.wav", i))) }
         app = XCUIApplication()
         // A library of its own, so the test neither sees nor changes the one in use.
-        app.launchArguments = ["-appLanguage", "ja", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
+        app.launchArguments = ["-appLanguage", "ja", "-firstRunGuide", "finished", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
                                "-LCMPImportPaths", music.path]
         app.launch()
         XCTAssertTrue(row(1).waitForExistence(timeout: 30), "The imported songs did not appear in the playlist.")

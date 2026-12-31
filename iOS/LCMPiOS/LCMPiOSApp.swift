@@ -77,6 +77,7 @@ struct LCMPiOSApp: App {
         #else
         presentation.toggleExtension()
         #endif
+        presentation.guide.start(library: library)
     }
 
     #if DEBUG

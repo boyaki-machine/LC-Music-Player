@@ -177,7 +177,7 @@
 - App Storeへの提出のため、アプリとウィジェット拡張のフォルダにプライバシーマニフェスト`PrivacyInfo.xcprivacy`を置く。トラッキングと収集するデータはない。理由の申告が必要なAPIは、アプリがUserDefaults（自身の設定`CA92.1`、App Groupの共有`1C8F.1`）・ファイルの日付（コンテナ内のライブラリのファイル`C617.1`、利用者が選んだ音源の識別`3B52.1`）・起動からの時刻（`mach_absolute_time`による経過時間`35F9.1`）、ウィジェットがUserDefaults（`1C8F.1`）である。アプリのInfo.plistの`ITSAppUsesNonExemptEncryption`は`NO`とする（CryptoKitはハッシュだけに使う）。
 - App Store Connectへの書き出しは`iOS/ExportOptions.plist`（`app-store-connect`へのアップロード、自動署名）で行い、バージョンとビルド番号はXcodeに管理させない（`ios_resources.py`がGitから決めた値を使う）。
 - パッケージにもmacOS版の実行ファイル`LCMP`があるため、iPhoneのターゲットとスキームの名前は`LCMPiOS`とする（アプリの名前は`LCMP.app`）。
-- 指の操作のテストはUIテストのターゲット`LCMPiOSUITests`（`iOS/LCMPiOSUITests/`）に置き、共有のスキーム`LCMPiOS`のテストに含める。
+- 指の操作のテストはUIテストのターゲット`LCMPiOSUITests`（`iOS/LCMPiOSUITests/`）に置き、共有のスキーム`LCMPiOS`のテストに含める。はじめての案内が操作を遮らないよう、案内以外のテストは`-firstRunGuide finished`を付けて起動する。
 
 ## 5. 検証
 
@@ -203,6 +203,7 @@
 | 経路の変更で出力遅延を読み直し、報告値をそのまま（足さずに）使う。不正な値を使わない。差し替えた遅延が以降の解析結果に届く | `OutputLatencyTrackerTests`、`AnalysisTests`の`updatedOutputLatencyReachesLaterFramesOnly`（オフラインのレンダリング） |
 | 実機での可視化と音の同期 | DEBUG版をスピーカーとBluetoothのイヤホンで再生し、再生中に付け外しする。`lcmp-latency.jsonl`で、使っている遅延が経路ごとの報告値に変わることを確かめ、表示と音のずれが気にならないことを目視する |
 | ウィジェットの見た目 | DEBUGの起動引数`-LCMPControlSurfaces YES`で各状態の見本を並べて撮影し、UI・UX設計と見比べる |
+| はじめての案内が、示された場所を押すだけで最後まで進む。やり直しと、曲がないときの中断もできる | `make ios-uitest`（`GuideTouchTests`。縦置きと、拡張を閉じた横置きで通す。`-LCMPPickedPaths`でファイルの選択に答える） |
 | 縦置き・横置き・拡張を閉じた全画面の配置 | シミュレータで起動引数（`-LCMPImportPaths`・`-LCMPAutoplay`・`-LCMPOrientation`・`-LCMPExtension`）を付けて撮影し、UI・UX設計と見比べる |
 | バックグラウンドで再生が続く | 再生中に他のアプリへ切り替え、音が続くことと、アプリがMediaPlaybackの権利を持ち続けることを確かめる |
 | バックグラウンドでの前処理のCPUの使用 | 下の「前処理のCPUの測り方」で、画面を消した間の使用率が1コアの約50%以下に収まることを確かめる。画面を消したまま数十分再生し、終了させられないこと、設定の「プライバシーとセキュリティ」→「解析と改善」→「解析データ」に`LCMP.cpu_resource`の記録が増えないことを確かめる |
