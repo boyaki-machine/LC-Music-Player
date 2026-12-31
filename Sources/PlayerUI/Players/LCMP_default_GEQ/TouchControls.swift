@@ -1,3 +1,4 @@
+import Localization
 #if os(iOS)
 import SwiftUI
 import UIKit
@@ -18,7 +19,7 @@ struct AnimationDragSurface: View {
     var body: some View {
         Color.clear.contentShape(Rectangle()).onTapGesture(perform: toggleSeek)
             .accessibilityElement()
-            .accessibilityLabel("シークバーの表示切替")
+            .accessibilityLabel(localized("シークバーの表示切替", "Show or hide the seek bar"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, toggleSeek)
     }
@@ -125,16 +126,16 @@ struct PlaylistRowActions: View {
     let remove: () -> Void
     var body: some View {
         HStack(spacing: 0) {
-            action("chevron.up", "を上へ", canMoveUp, moveUp)
-            action("chevron.down", "を下へ", canMoveDown, moveDown)
-            action("minus", "をリストから外す", canRemove, remove)
+            action("chevron.up", PlaylistRowLabels.up(name), canMoveUp, moveUp)
+            action("chevron.down", PlaylistRowLabels.down(name), canMoveDown, moveDown)
+            action("minus", PlaylistRowLabels.remove(name), canRemove, remove)
         }
     }
-    private func action(_ symbol: String, _ suffix: String, _ enabled: Bool, _ perform: @escaping () -> Void) -> some View {
+    private func action(_ symbol: String, _ label: String, _ enabled: Bool, _ perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Image(systemName: symbol).font(.system(size: 13)).frame(width: 30, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(.white.opacity(enabled ? 0.55 : 0.2)).disabled(!enabled)
-            .accessibilityLabel(name + suffix)
+            .accessibilityLabel(label)
     }
 }
 

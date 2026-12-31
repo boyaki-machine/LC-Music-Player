@@ -1,6 +1,7 @@
 import LibraryCore
 import PlaybackCore
 import SwiftUI
+import Localization
 
 /// The radio cassette in the animation area. The lamps' sources change rarely and are observed here;
 /// the tape and the meter go from the driver straight to the layers, so SwiftUI does not update every frame.
@@ -37,8 +38,8 @@ public struct RadioCassetteView: View {
             .onChange(of: playback.selectedURL) { _, _ in deliver() }
             .onChange(of: reduceMotion) { _, value in driver.reduceMotion = value }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Last Century ラジカセ、カセットテープと左右の音量のアニメーション")
-            .accessibilityValue(driver.waitingForData ? "解析データ待ち" : "")
+            .accessibilityLabel(localized("Last Century ラジカセ、カセットテープと左右の音量のアニメーション", "Last Century Boombox, an animation of a cassette tape and the left and right levels"))
+            .accessibilityValue(driver.waitingForData ? localized("解析データ待ち", "Waiting for analysis data") : "")
             .allowsHitTesting(false)
     }
 

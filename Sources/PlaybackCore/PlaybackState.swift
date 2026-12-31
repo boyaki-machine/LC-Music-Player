@@ -1,5 +1,6 @@
 import Foundation
 import AudioProcessingCore
+import Localization
 
 public enum PlaybackState: Equatable, Sendable {
     case empty, ready, playing, paused, stopped, finished, failed
@@ -17,15 +18,15 @@ public enum PlaybackError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .unsupportedFormat:
-            "対応していない音源形式です。MP3、M4A、WAV、AIFF、FLACを選択してください。"
+            localized("対応していない音源形式です。MP3、M4A、WAV、AIFF、FLACを選択してください。", "This audio format is not supported. Choose MP3, M4A, WAV, AIFF or FLAC.")
         case .inaccessibleFile:
-            "音楽ファイルにアクセスできません。ファイルの場所とアクセス権を確認してください。"
+            localized("音楽ファイルにアクセスできません。ファイルの場所とアクセス権を確認してください。", "The music file cannot be accessed. Check its location and permissions.")
         case .loadingFailed(let reason):
-            "音楽ファイルを読み込めませんでした。\(reason)"
+            localized("音楽ファイルを読み込めませんでした。\(reason)", "The music file could not be loaded. \(reason)")
         case .playbackFailed(let reason):
-            "再生できませんでした。\(reason)"
+            localized("再生できませんでした。\(reason)", "Could not play. \(reason)")
         case .outputChanged:
-            "再生できませんでした。出力形式が変わりました。再生を準備し直してください。"
+            localized("再生できませんでした。出力形式が変わりました。再生を準備し直してください。", "Could not play. The output format changed. Please prepare playback again.")
         }
     }
 

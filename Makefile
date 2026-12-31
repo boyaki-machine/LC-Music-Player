@@ -65,11 +65,12 @@ test: python-check
 	$(PYTHON) scripts/test_signing.py
 	$(PYTHON) scripts/test_ios_resources.py
 	$(PYTHON) scripts/test_ios_store.py
+	$(PYTHON) scripts/test_localization.py
 	@# Tests must not leave UserDefaults suite plists behind.
 	@set -eu; \
 	  count() { find "$$HOME/Library/Preferences" -maxdepth 1 -name 'lcmp-*.plist' 2>/dev/null | wc -l | tr -d ' '; }; \
 	  before=$$(count); \
-	  LCMP_TEST_AUDIO_OUTPUT=0 ./scripts/swift.sh test --no-parallel; \
+	  LCMP_TEST_LANGUAGE=ja LCMP_TEST_AUDIO_OUTPUT=0 ./scripts/swift.sh test --no-parallel; \
 	  after=$$(count); \
 	  if [ "$$after" -gt "$$before" ]; then \
 	    printf 'Tests left %s new lcmp-*.plist file(s) in ~/Library/Preferences.\n' "$$((after - before))" >&2; exit 1; \
@@ -79,7 +80,7 @@ ios-build:
 	$(IOS_XCODEBUILD) -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios/app build
 
 ios-test:
-	xcodebuild test -scheme LCMP-Package -destination 'platform=iOS Simulator,name=$(IOS_SIMULATOR)' -derivedDataPath build/ios/package \
+	TEST_RUNNER_LCMP_TEST_LANGUAGE=ja xcodebuild test -scheme LCMP-Package -destination 'platform=iOS Simulator,name=$(IOS_SIMULATOR)' -derivedDataPath build/ios/package \
 	  -collect-test-diagnostics never
 
 ios-uitest:

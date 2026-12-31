@@ -1,5 +1,6 @@
 import Foundation
 import PlaybackCore
+import Localization
 
 public struct TrackReference: Codable, Equatable, Sendable {
     public var bookmark: Data?
@@ -46,7 +47,7 @@ public struct LibraryDocument: Codable, Equatable, Sendable {
     /// The shuffle cycle of each playlist. Optional, so older files without it still load.
     public var shuffleCycles: [ShuffleCycle]?
     public init() {
-        let list = MusicPlaylist(name: "ひと息")
+        let list = MusicPlaylist(name: localized("ひと息", "Breather"))
         playlists = [list]; currentPlaylistID = list.id
     }
     /// Drops what no longer exists: cycles of deleted playlists and entries removed from a playlist.
@@ -81,13 +82,13 @@ public enum LibraryFailure: LocalizedError {
     case futureVersion, invalidDocument, inaccessible, unavailable, storeChanged, invalidPlaylist(String), busy
     public var errorDescription: String? {
         switch self {
-        case .futureVersion: "新しい形式のライブラリです。このアプリでは上書きできません。"
-        case .invalidDocument: "ライブラリのデータが壊れているか、参照が不正です。"
-        case .inaccessible: "ファイルにアクセスできません。音源から選び直してください。"
-        case .unavailable: "ファイルが見つからないか、アクセスできません。"
-        case .storeChanged: "保存データが別の処理で変更されました。上書きせず停止しました。アプリを開き直してください。"
-        case .invalidPlaylist(let reason): "M3U8を読み込めません。\(reason)"
-        case .busy: "音源の登録が終わるまでお待ちください。"
+        case .futureVersion: localized("新しい形式のライブラリです。このアプリでは上書きできません。", "This library was saved in a newer format. This version of the app cannot overwrite it.")
+        case .invalidDocument: localized("ライブラリのデータが壊れているか、参照が不正です。", "The library data is damaged or has invalid references.")
+        case .inaccessible: localized("ファイルにアクセスできません。音源から選び直してください。", "The file cannot be accessed. Choose it again from Sources.")
+        case .unavailable: localized("ファイルが見つからないか、アクセスできません。", "The file is missing or cannot be accessed.")
+        case .storeChanged: localized("保存データが別の処理で変更されました。上書きせず停止しました。アプリを開き直してください。", "The saved data was changed by another process. Nothing was overwritten. Please reopen the app.")
+        case .invalidPlaylist(let reason): localized("M3U8を読み込めません。\(reason)", "The M3U8 cannot be imported. \(reason)")
+        case .busy: localized("音源の登録が終わるまでお待ちください。", "Please wait until the songs have been added.")
         }
     }
 }

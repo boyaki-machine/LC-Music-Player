@@ -10,7 +10,7 @@ import XCTest
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("lcmp-uitest-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         app = XCUIApplication()
-        app.launchArguments = ["-LCMPLibraryFile", folder.appendingPathComponent("library.json").path, "-LCMPExtension", "NO"]
+        app.launchArguments = ["-appLanguage", "ja", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path, "-LCMPExtension", "NO"]
         app.launch()
     }
 

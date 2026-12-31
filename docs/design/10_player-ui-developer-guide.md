@@ -53,7 +53,8 @@ Sources/
 │   └── Shared/
 │       ├── SpectrumSample.swift       UIに依存しない表示用レベル・時刻の値型
 │       └── VisualizationClock.swift   共通のhost clock・activity
-├── ControlSurfaces/                   iPhoneのホーム画面のウィジェットの記号・配置・共有の状態（依存なし）
+├── ControlSurfaces/                   iPhoneのホーム画面のウィジェットの記号・配置・共有の状態と言語
+├── Localization/                      表示の言語の判定・選択の保存・日本語と英語の文字の選び分け（依存なし）
 ├── PreprocessingCore/                 先頭PCMの準備・LUFS/ピークの測定・共通のデコーダと形式変換
 ├── AudioProcessingCore/               測定値・設定・補正計画・独立したgain段
 ├── LevelDSP/                          worker用のK-weighting/true peak補間（C）
@@ -211,6 +212,17 @@ playback.configureAnalysis(configuration)
 - 可視化のViewは`.allowsHitTesting(false)`とし、Player UI側のドラッグ移動・シーク等の入力面を妨げない。独自の入力操作を持つ新しい可視化は、どの領域で入力を受けるかをPlayer UI側と合わせる。
 - 支援技術には表示名と待機状態を公開し、毎フレームのレベルを読み上げない。動きを減らす設定では残光を省略する。
 
+### 文字の言語
+
+- 画面・読み上げ・エラーの文字は、`localized("日本語", "English")`で両方を並べて書く。`LanguageSettings.shared`の言語に合う方を返す。引数を省けないので、訳し漏れはビルドで分かる。曲数は`songCount(_:)`で書き、英語の単数・複数を分ける。
+- `localized`をSwiftUIの`body`の中で呼ぶと言語が見張られ、変更で描き直される。`static let`などに文字を保存すると切り替わらないので、計算で返す。
+- AppKitの部品へ渡す文字は`updateNSView`で設定する。macOSのメニューとウィンドウの名前は、AppDelegateが言語の変更を見張って作り直す。
+- ライブラリの通知は文字のまま保存しているので、言語を変えたら`LibraryController.languageChanged()`を呼ぶ。
+- ウィジェットは別のプロセスなので、アプリがApp Groupへ書いた選択に従う。App Groupがないときは「自動」とする。
+- iPhoneのライブラリへのアクセスの説明とApp Intentの名前は、OSが読むため`iOS/LCMPiOS/ja.lproj`・`en.lproj`に置く。
+- OSが描く部分（ファイル選択画面など）は、Info.plistで日英を宣言し、OSの言語に従う。
+- 言語を足すときは、`AppLanguage`と`LanguageChoice`にケースを足し、`localized`の引数を増やす。
+
 ## 5. 新しい実装を追加する手順
 
 ### Player UI全体を追加する場合
@@ -265,8 +277,10 @@ PlayerUI/Players/
 基本の回帰は次で実行する。
 
 ```sh
-LCMP_TEST_AUDIO_OUTPUT=0 ./scripts/swift.sh test --disable-automatic-resolution --no-parallel
+LCMP_TEST_LANGUAGE=ja LCMP_TEST_AUDIO_OUTPUT=0 ./scripts/swift.sh test --disable-automatic-resolution --no-parallel
 ```
+
+テストは日本語の文字を期待値にするので、`LCMP_TEST_LANGUAGE=ja`で言語を固定する（デバッグビルドだけで有効）。`en`にして画像を保存すると、英語の画面を確認できる。`scripts/test_localization.py`は、`localized`を通さない日本語の文字と、英語側に残った日本語を検出する。
 
 可視化の状態・寿命・単体の描画だけを確認する場合は、次で画像も保存できる。
 

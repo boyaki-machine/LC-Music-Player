@@ -1,4 +1,5 @@
 import SwiftUI
+import Localization
 
 public struct ErmineChorusView: View {
     let driver: ErmineChorusDriver
@@ -12,8 +13,8 @@ public struct ErmineChorusView: View {
         .onAppear { driver.reduceMotion = reduceMotion }
         .onChange(of: reduceMotion) { _, value in driver.reduceMotion = value }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("オコジョ合唱団、5匹のオコジョが音域ごとに歌うアニメーション")
-        .accessibilityValue(driver.waitingForData ? "解析データ待ち" : "")
+        .accessibilityLabel(localized("オコジョ合唱団、5匹のオコジョが音域ごとに歌うアニメーション", "Stoat chorus, an animation of five stoats each singing its own range"))
+        .accessibilityValue(driver.waitingForData ? localized("解析データ待ち", "Waiting for analysis data") : "")
         .allowsHitTesting(false)
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import PlaybackCore
+import Localization
 
 public struct M3U8Item: Equatable, Sendable {
     public var url: URL
@@ -16,19 +17,19 @@ public enum M3U8 {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let data = try handle.read(upToCount: maximumBytes + 1) ?? Data()
-        guard data.count <= maximumBytes else { throw LibraryFailure.invalidPlaylist("ファイルが大きすぎます。") }
+        guard data.count <= maximumBytes else { throw LibraryFailure.invalidPlaylist(localized("ファイルが大きすぎます。", "The file is too large.")) }
         return data
     }
 
     public static func decode(_ data: Data, relativeTo file: URL) throws -> [M3U8Item] {
-        guard data.count <= maximumBytes else { throw LibraryFailure.invalidPlaylist("ファイルが大きすぎます。") }
-        guard var text = String(data: data, encoding: .utf8) else { throw LibraryFailure.invalidPlaylist("UTF-8のファイルを選択してください。") }
+        guard data.count <= maximumBytes else { throw LibraryFailure.invalidPlaylist(localized("ファイルが大きすぎます。", "The file is too large.")) }
+        guard var text = String(data: data, encoding: .utf8) else { throw LibraryFailure.invalidPlaylist(localized("UTF-8のファイルを選択してください。", "Choose a UTF-8 file.")) }
         if text.first == "\u{feff}" { text.removeFirst() }
         var result: [M3U8Item] = [], title: String?
         for raw in text.components(separatedBy: .newlines) {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
-            if line.uppercased().hasPrefix("#EXT-X-") { throw LibraryFailure.invalidPlaylist("HLS配信リストは対象外です。") }
+            if line.uppercased().hasPrefix("#EXT-X-") { throw LibraryFailure.invalidPlaylist(localized("HLS配信リストは対象外です。", "HLS streaming playlists are not supported.")) }
             if line.hasPrefix("#EXTINF:") {
                 title = line.firstIndex(of: ",").map { String(line[line.index(after: $0)...]) }; continue
             }
@@ -38,12 +39,12 @@ public enum M3U8 {
                 // Library songs keep their asset URL, so an exported list of them reads back on the iPhone.
                 guard parsed.isFileURL && (parsed.host == nil || parsed.host == "" || parsed.host == "localhost")
                         || parsed.scheme == SupportedAudio.mediaLibraryScheme else {
-                    throw LibraryFailure.invalidPlaylist("ローカル音源のリストを選択してください。")
+                    throw LibraryFailure.invalidPlaylist(localized("ローカル音源のリストを選択してください。", "Choose a playlist of local audio files."))
                 }
                 url = parsed
             } else if line.hasPrefix("/") { url = URL(fileURLWithPath: line) }
             else { url = file.deletingLastPathComponent().appendingPathComponent(line) }
-            guard result.count < maximumItems else { throw LibraryFailure.invalidPlaylist("曲数が多すぎます。") }
+            guard result.count < maximumItems else { throw LibraryFailure.invalidPlaylist(localized("曲数が多すぎます。", "It has too many songs.")) }
             result.append(M3U8Item(url: url.standardizedFileURL, title: title)); title = nil
         }
         return result
@@ -88,11 +89,11 @@ public enum M3U8OutsidePaths: Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .fileName: "ファイル名だけで書く"
-        case .fullPath: "フルパスで書く"
+        case .fileName: localized("ファイル名だけで書く", "Write File Names Only")
+        case .fullPath: localized("フルパスで書く", "Write Full Paths")
         }
     }
     /// The question asked before writing a list with such files.
-    public static func question(count: Int) -> String { "\(count)曲はリストのフォルダの外にあります" }
-    public static let explanation = "フルパスで書くと、フォルダの構成（Macではユーザ名を含む）がリストに入ります。ファイル名だけで書くと、読み込んだときに参照切れになることがあります。"
+    public static func question(count: Int) -> String { localized("\(count)曲はリストのフォルダの外にあります", "\(songCount(count)) \(count == 1 ? "is" : "are") outside the playlist's folder") }
+    public static var explanation: String { localized("フルパスで書くと、フォルダの構成（Macではユーザ名を含む）がリストに入ります。ファイル名だけで書くと、読み込んだときに参照切れになることがあります。", "Full paths put your folder structure (including your user name on a Mac) in the playlist. With file names only, songs may not be found when the playlist is imported.") }
 }

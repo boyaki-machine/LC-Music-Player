@@ -3,6 +3,7 @@ import Foundation
 import AnalysisCore
 import AudioProcessingCore
 import OSLog
+import Localization
 
 @MainActor
 public final class AudioEngineBackend: PlaybackBackend {
@@ -261,7 +262,7 @@ public final class AudioEngineBackend: PlaybackBackend {
             defer { try? decoder.close() }
             let seconds = Double(decoder.length) / decoder.processingFormat.sampleRate
             guard seconds.isFinite, seconds > 0 else {
-                throw PlaybackError.loadingFailed("音声データが空、または長さを取得できません。")
+                throw PlaybackError.loadingFailed(localized("音声データが空、または長さを取得できません。", "The audio is empty or its length cannot be read."))
             }
             duration = seconds
             supportsSeeking = decoder.supportsSeeking
@@ -353,7 +354,7 @@ public final class AudioEngineBackend: PlaybackBackend {
             guard let observationFormat = AVAudioFormat(standardFormatWithSampleRate: outputFormat.sampleRate,
                                                          channels: outputFormat.channelCount) else {
                 try? decoder.close(); handoff?.stop()
-                throw PlaybackError.playbackFailed("解析接続用の音声形式を作成できません。")
+                throw PlaybackError.playbackFailed(localized("解析接続用の音声形式を作成できません。", "The audio format for analysis cannot be created."))
             }
             // Retire the old run before transferring the decoder to the feeder.
             stopRun(retiring: false)
@@ -428,7 +429,7 @@ public final class AudioEngineBackend: PlaybackBackend {
 
     public func seek(to seconds: TimeInterval) throws {
         guard supportsSeeking, seconds.isFinite, seconds >= 0, seconds < duration else {
-            throw PlaybackError.playbackFailed("この再生位置へ移動できません。")
+            throw PlaybackError.playbackFailed(localized("この再生位置へ移動できません。", "Cannot move to this position."))
         }
         if run != nil && !paused {
             try reposition(to: seconds)
@@ -445,7 +446,7 @@ public final class AudioEngineBackend: PlaybackBackend {
 
     public func pause() throws {
         guard let run, !paused else {
-            throw PlaybackError.playbackFailed("一時停止できませんでした。")
+            throw PlaybackError.playbackFailed(localized("一時停止できませんでした。", "Could not pause."))
         }
         pausedTime = currentTime
         run.player.pause()
@@ -465,10 +466,10 @@ public final class AudioEngineBackend: PlaybackBackend {
         }
         if run == nil && paused { try start(at: pendingTime); return }
         guard let run, paused else {
-            throw PlaybackError.playbackFailed("再開できませんでした。")
+            throw PlaybackError.playbackFailed(localized("再開できませんでした。", "Could not resume."))
         }
         do { try run.engine.start() } catch {
-            throw PlaybackError.playbackFailed("再開できませんでした。")
+            throw PlaybackError.playbackFailed(localized("再開できませんでした。", "Could not resume."))
         }
         run.player.play()
         paused = false
@@ -657,7 +658,7 @@ final class PCMFeeder: @unchecked Sendable {
     /// Schedules the first buffers before playback starts, so the timeline begins with audio,
     /// and the rest of the look-ahead right after.
     func prime() throws {
-        guard buffers.count == Self.bufferCount else { throw PlaybackError.playbackFailed("再生用のバッファを確保できません。") }
+        guard buffers.count == Self.bufferCount else { throw PlaybackError.playbackFailed(localized("再生用のバッファを確保できません。", "The playback buffers cannot be allocated.")) }
         try queue.sync { try fill(upTo: Self.primedCount) }
         queue.async { [self] in
             guard !cancelled else { return }

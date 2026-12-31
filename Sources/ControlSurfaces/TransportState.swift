@@ -1,4 +1,5 @@
 import Foundation
+import Localization
 
 /// What the home screen widgets show. They never carry the song, only the transport state.
 /// The lock screen and the Dynamic Island are left to the system "Now Playing".
@@ -38,11 +39,11 @@ public enum TransportCommand: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .previous: "前の曲"
-        case .playPause: "再生／一時停止"
-        case .next: "次の曲"
-        case .stop: "停止"
-        case .menu: "メニュー"
+        case .previous: localized("前の曲", "Previous")
+        case .playPause: localized("再生／一時停止", "Play/Pause")
+        case .next: localized("次の曲", "Next")
+        case .stop: localized("停止", "Stop")
+        case .menu: localized("メニュー", "Menu")
         }
     }
 }
@@ -52,6 +53,7 @@ public enum TransportCommand: String, CaseIterable, Sendable {
 /// the widgets then cannot know the state and show one toggle glyph that never lights.
 public struct SharedTransportStore {
     public static let stateKey = "transportState"
+    public static let languageKey = "appLanguage"
     /// The kind of the home screen widgets, which the app reloads when the state changes.
     public static let widgetKind = "LCMPPlayer"
     /// The Info.plist key holding the App Group identifier of the app and the widgets.
@@ -78,5 +80,13 @@ public struct SharedTransportStore {
 
     public func write(_ state: TransportState) {
         defaults?.set(state.rawValue, forKey: Self.stateKey)
+    }
+
+    /// The language chosen in the app. Automatic without an App Group or before the app has written it.
+    public var language: LanguageChoice {
+        defaults?.string(forKey: Self.languageKey).flatMap(LanguageChoice.init(rawValue:)) ?? .automatic
+    }
+    public func write(_ language: LanguageChoice) {
+        defaults?.set(language.rawValue, forKey: Self.languageKey)
     }
 }

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import PlaybackCore
 import LibraryCore
 import PlayerUI
+import Localization
 
 /// Portrait: the player card above the extension, or the card alone in the middle.
 /// Landscape: the player on the whole screen, or the player beside the extension.
@@ -53,16 +54,16 @@ struct RootView: View {
                 if !items.isEmpty { Task { await model.library.importMediaItems(items, into: target) } }
             }.ignoresSafeArea()
         }
-        .alert("「ミュージック」のライブラリを読めません", isPresented: $musicDenied) {
-            Button("設定を開く") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
-            Button("閉じる", role: .cancel) {}
+        .alert(localized("「ミュージック」のライブラリを読めません", "The Music library cannot be read"), isPresented: $musicDenied) {
+            Button(localized("設定を開く", "Open Settings")) { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+            Button(localized("閉じる", "Close"), role: .cancel) {}
         } message: {
-            Text("設定のLCMPで「メディアとApple Music」へのアクセスを許可してください。")
+            Text(localized("設定のLCMPで「メディアとApple Music」へのアクセスを許可してください。", "Allow access to Media & Apple Music for LCMP in Settings."))
         }
         .alert(M3U8OutsidePaths.question(count: outsidePrompt?.count ?? 0), isPresented: $outsidePromptShown) {
             Button(M3U8OutsidePaths.fileName.label) { answerOutsidePaths(.fileName) }
             Button(M3U8OutsidePaths.fullPath.label) { answerOutsidePaths(.fullPath) }
-            Button("キャンセル", role: .cancel) { answerOutsidePaths(nil) }
+            Button(localized("キャンセル", "Cancel"), role: .cancel) { answerOutsidePaths(nil) }
         } message: {
             Text(M3U8OutsidePaths.explanation)
         }

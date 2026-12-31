@@ -4,6 +4,7 @@ import PlaybackCore
 import OSLog
 import PreprocessingCore
 import AudioProcessingCore
+import Localization
 
 @Observable @MainActor public final class LibraryController {
     public private(set) var document = LibraryDocument()
@@ -171,6 +172,12 @@ import AudioProcessingCore
         Dictionary(tracks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
     public func clearNotice() { message = nil; if editsEnabled { error = nil } }
+    /// Notices are kept as text: after a change of the language the passing ones go away and the
+    /// marks on missing songs are written again.
+    public func languageChanged() {
+        clearNotice()
+        unavailable = unavailable.mapValues { _ in LibraryFailure.unavailable.localizedDescription }
+    }
 
 
     // MARK: Persistence
@@ -196,7 +203,7 @@ import AudioProcessingCore
             if oldEntry != nil && next.currentEntryID != oldEntry { playback.close() }
             if preprocessingEnabled { restartNextPreparation() }
             return true
-        } catch { self.error = "保存できませんでした。\(error.localizedDescription)"; return false }
+        } catch { self.error = localized("保存できませんでした。\(error.localizedDescription)", "Could not save. \(error.localizedDescription)"); return false }
     }
 
     // MARK: Playlist editing (each edit is one validated, saved commit)
@@ -228,7 +235,7 @@ import AudioProcessingCore
         guard canEdit, let i = document.playlists.firstIndex(where: { $0.id == playlistID }) else { return }
         var next = document; next.playlists[i].entries.removeAll { $0.id == id }
         if next.currentEntryID == id { next.currentEntryID = nil }
-        if commit(next) { message = "曲をリストから外しました。" }
+        if commit(next) { message = localized("曲をリストから外しました。", "Removed the song from the playlist.") }
     }
     public func moveEntry(_ id: UUID, in playlistID: UUID, offset: Int) {
         guard canEdit, let i = document.playlists.firstIndex(where: { $0.id == playlistID }),
@@ -258,7 +265,7 @@ import AudioProcessingCore
         next.tracks.removeAll { ids.contains($0.id) }
         for i in next.playlists.indices { next.playlists[i].entries.removeAll { ids.contains($0.trackID) } }
         let removed = document.tracks.count - next.tracks.count
-        if commit(next), removed > 1 { message = "\(removed)曲をライブラリから除外しました。" }
+        if commit(next), removed > 1 { message = localized("\(removed)曲をライブラリから除外しました。", "Removed \(songCount(removed)) from the library.") }
     }
     /// Removes the chosen copies of songs registered more than once (`DuplicateTracks`). A playlist
     /// entry of a removed copy moves to a remaining copy, the one in the most playlists, unless the
@@ -288,7 +295,8 @@ import AudioProcessingCore
             }
         }
         let removed = document.tracks.count - next.tracks.count
-        if commit(next) { message = "\(removed)曲を除外しました。" + (moved > 0 ? "リストの\(moved)曲は残した方に付け替えました。" : "") }
+        if commit(next) { message = localized("\(removed)曲を除外しました。", "Removed \(songCount(removed)).")
+            + (moved > 0 ? localized("リストの\(moved)曲は残した方に付け替えました。", " \(songCount(moved)) in playlists now \(moved == 1 ? "uses" : "use") the kept copy.") : "") }
     }
     /// Whether each track stores its audio without loss, left out where unknown. Only M4A files are
     /// opened, since they may hold either Apple Lossless or AAC; the rest are known by extension.
@@ -326,7 +334,7 @@ import AudioProcessingCore
                           let list = document.currentPlaylistID, let entry = document.currentEntryID {
                     selectEntry(entry, in: list)
                 }
-                message = "ファイル参照を更新しました。"
+                message = localized("ファイル参照を更新しました。", "Updated the file reference.")
             }
         } catch { self.error = error.localizedDescription }
     }
@@ -688,7 +696,7 @@ import AudioProcessingCore
                 next.playlists[i].entries += ids.map { PlaylistEntry(trackID: $0) }
             }
             let skipped = error
-            if commit(next) { error = skipped; message = "\(ids.count)曲を登録しました。" }
+            if commit(next) { error = skipped; message = localized("\(ids.count)曲を登録しました。", "Added \(songCount(ids.count)).") }
         } catch { self.error = error.localizedDescription }
     }
     /// Registers songs of the Music library. Each item's URL is the song's asset URL and its title the song title.
@@ -705,7 +713,7 @@ import AudioProcessingCore
                 next.playlists[i].entries += ids.map { PlaylistEntry(trackID: $0) }
             }
             let skipped = error
-            if commit(next) { error = skipped; message = "\(ids.count)曲を登録しました。" }
+            if commit(next) { error = skipped; message = localized("\(ids.count)曲を登録しました。", "Added \(songCount(ids.count)).") }
         } catch { self.error = error.localizedDescription }
     }
     /// Adds the items to `next` and returns their track IDs, reusing a track already in the library
@@ -769,7 +777,7 @@ import AudioProcessingCore
             // Adding a track takes tens of microseconds; a large import lets other main-actor work in between.
             if index % 32 == 31 { await Task.yield(); guard editsEnabled else { throw CancellationError() } }
         }
-        if failed > 0 { self.error = "\(failed)件は形式またはアクセスを確認できず、登録していません。" }
+        if failed > 0 { self.error = localized("\(failed)件は形式またはアクセスを確認できず、登録していません。", "\(failed) \(failed == 1 ? "item was" : "items were") not added: the format or access could not be confirmed.") }
         return ids
     }
     public func importM3U8(_ url: URL) async {
@@ -786,7 +794,7 @@ import AudioProcessingCore
             let ids = try await stage(items, in: &next, allowMissing: true)
             next.playlists.append(MusicPlaylist(name: url.deletingPathExtension().lastPathComponent, entries: ids.map { PlaylistEntry(trackID: $0) }))
             let skipped = error
-            if commit(next) { error = skipped; message = "M3U8から\(ids.count)曲のリストを読み込みました。" }
+            if commit(next) { error = skipped; message = localized("M3U8から\(ids.count)曲のリストを読み込みました。", "Imported a playlist of \(songCount(ids.count)) from the M3U8.") }
         } catch { self.error = error.localizedDescription }
     }
     /// Writes the list with each track's current location, found and written on another thread.
@@ -807,7 +815,7 @@ import AudioProcessingCore
                 paths = chosen
             }
             try await Task.detached(priority: .userInitiated) { try M3U8.encode(items, relativeTo: url, outside: paths).write(to: url, options: .atomic) }.value
-            message = "M3U8を書き出しました。"; error = nil
+            message = localized("M3U8を書き出しました。", "Exported the M3U8."); error = nil
         } catch { self.error = error.localizedDescription }
     }
 }
@@ -1011,7 +1019,7 @@ extension LibraryController {
         cancelMeasurement(); measuredTrack = nil
         peakMeasurement = measuresMaximumVolume ? .pending : .disabled
         isPreparing = true
-        preparationStage = "音源ファイルを開いています…"
+        preparationStage = localized("音源ファイルを開いています…", "Opening the audio file…")
         selectionTask = Task { [weak self] in
             defer {
                 if let self, self.preparationID == id, self.isPreparing {
@@ -1053,7 +1061,7 @@ extension LibraryController {
                     return
                 }
                 if !(error is CancellationError) {
-                    self.error = "再生を準備できませんでした。\(error.localizedDescription)"
+                    self.error = localized("再生を準備できませんでした。\(error.localizedDescription)", "Could not prepare playback. \(error.localizedDescription)")
                     if self.normalizesVolume { self.levelMeasurement = .failed(error.localizedDescription) }
                 }
                 self.updatePreprocessing()
@@ -1079,7 +1087,7 @@ extension LibraryController {
         selectionIntent = SelectionIntent(entry: entryID, playlist: playlistID, autoPlay: true, position: position, shuffle: shuffle,
                                           startsTrack: startsTrack, resume: resume, cause: "output")
         isPreparing = true
-        preparationStage = "音声出力の切り替えを待っています…"
+        preparationStage = localized("音声出力の切り替えを待っています…", "Waiting for the audio output to switch…")
         selectionTask = Task { [weak self] in
             try? await Task.sleep(for: Self.outputChangeRetryDelay)
             guard !Task.isCancelled, let self, self.preparationID == id else { return }
@@ -1161,7 +1169,7 @@ extension LibraryController {
         if let earlier, earlier.source == prepared.source, earlier.profile == profile,
            (try? earlier.source.validate()) != nil { levels = earlier }
         else {
-            preparationStage = "曲全体の音量を測定しています…"
+            preparationStage = localized("曲全体の音量を測定しています…", "Measuring the song's loudness…")
             levels = try await preprocessor.measureLevels(url, profile: profile, cancellation: cancellation, ownerID: track.id)
         }
         guard try AudioEngineBackend.measurementProfile() == profile else { throw AudioProcessingFailure.outputChanged }

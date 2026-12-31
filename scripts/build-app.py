@@ -84,6 +84,8 @@ def main():
     with (contents / "Info.plist").open("wb") as file:
         plistlib.dump({
             "CFBundleExecutable": "LCMP", "CFBundleIdentifier": BUNDLE_IDENTIFIER,
+            # The languages of the app's own text; the system's panels follow the system's choice among them.
+            "CFBundleDevelopmentRegion": "ja", "CFBundleLocalizations": ["ja", "en"],
             "CFBundleName": "LCMP", "CFBundleDisplayName": "LC Music Player",
             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version,
             "CFBundleVersion": version, "LSMinimumSystemVersion": "14.0",

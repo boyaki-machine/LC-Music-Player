@@ -1,4 +1,5 @@
 import SwiftUI
+import Localization
 
 /// Colors of the charcoal plate and the LED glyphs of the widgets (the lock screen look of the mockup).
 public enum ControlSurfaceColors {
@@ -55,7 +56,7 @@ public struct TransportGlyph: View {
     }
     var accessibilityLabel: String {
         guard command == .playPause, let state else { return command.label }
-        return state == .playing ? "一時停止" : state == .paused ? "再開" : "再生"
+        return state == .playing ? localized("一時停止", "Pause") : state == .paused ? localized("再開", "Resume") : localized("再生", "Play")
     }
 
     public var body: some View {

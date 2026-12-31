@@ -1,4 +1,5 @@
 import SwiftUI
+import Localization
 
 public struct LCMPDefaultGEQView: View {
     let driver: VisualizationDriver
@@ -18,8 +19,8 @@ public struct LCMPDefaultGEQView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("LCMP_default_GEQ、蛍光管LED、16帯域の周波数レベル")
-        .accessibilityValue(waiting ? "解析データ待ち" : "")
+        .accessibilityLabel(localized("LCMP_default_GEQ、蛍光管LED、16帯域の周波数レベル", "LCMP_default_GEQ, fluorescent LEDs, frequency levels in 16 bands"))
+        .accessibilityValue(waiting ? localized("解析データ待ち", "Waiting for analysis data") : "")
         .allowsHitTesting(false)
     }
 }

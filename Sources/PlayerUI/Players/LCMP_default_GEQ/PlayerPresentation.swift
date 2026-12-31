@@ -3,9 +3,19 @@ import Observation
 import LibraryCore
 import PlaybackCore
 import VisualizationKit
+import Localization
 
 public enum ExtensionSection: String, CaseIterable {
-    case playlist = "リスト", source = "音源", visualization = "表示", settings = "設定"
+    case playlist, source, visualization, settings
+
+    public var title: String {
+        switch self {
+        case .playlist: localized("リスト", "Playlist")
+        case .source: localized("音源", "Sources")
+        case .visualization: localized("表示", "Display")
+        case .settings: localized("設定", "Settings")
+        }
+    }
 }
 
 @Observable @MainActor

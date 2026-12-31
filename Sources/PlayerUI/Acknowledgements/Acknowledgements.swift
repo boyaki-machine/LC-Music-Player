@@ -2,6 +2,7 @@
 import AppKit
 #endif
 import SwiftUI
+import Localization
 
 struct AcknowledgementDocument: Codable, Identifiable, Hashable, Sendable {
     let title: String
@@ -78,11 +79,11 @@ struct AcknowledgementsView: View {
 
     @ViewBuilder private func documentView(_ package: AcknowledgementPackage) -> some View {
         HStack {
-            Text("収録文書")
+            Text(localized("収録文書", "Documents"))
             NoticeDocumentPicker(documents: package.documents, selection: $document)
                 .frame(height: 24)
         }
-        NoticeText(text: text).accessibilityLabel("ライセンス原文")
+        NoticeText(text: text).accessibilityLabel(localized("ライセンス原文", "License text"))
             .background(.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.07)))
     }
@@ -92,8 +93,8 @@ struct AcknowledgementsView: View {
         VStack(alignment: .leading, spacing: 12) {
             // Only LCMP's own documents: one page, no list. Third-party rows bring the list back.
             if let entries, entries.count > 1 {
-                Text("ライセンス").font(.title2)
-                Text("LCMPは次のオープンソースソフトウェアも利用しています。開発と公開に携わる皆さまに感謝します。")
+                Text(localized("ライセンス", "Licenses")).font(.title2)
+                Text(localized("LCMPは次のオープンソースソフトウェアも利用しています。開発と公開に携わる皆さまに感謝します。", "LCMP also uses the following open source software. Thank you to everyone who develops and publishes it."))
                     .fixedSize(horizontal: false, vertical: true)
                 HSplitView {
                     List(entries, selection: $selected) { entry in
@@ -103,18 +104,18 @@ struct AcknowledgementsView: View {
                                 ? Color(red: 0.62, green: 0.91, blue: 0.74).opacity(0.12) : Color.clear)
                     }.scrollContentBackground(.hidden)
                     .frame(minWidth: 150, idealWidth: 200, maxWidth: 260)
-                        .accessibilityLabel("ライセンスの対象")
+                        .accessibilityLabel(localized("ライセンスの対象", "Licensed software"))
                     VStack(alignment: .leading, spacing: 8) {
                         if let package {
                             Text(package.name).font(.headline).textSelection(.enabled)
-                            Text("バージョン：\(package.version ?? package.revision)").textSelection(.enabled)
+                            Text(localized("バージョン：\(package.version ?? package.revision)", "Version: \(package.version ?? package.revision)")).textSelection(.enabled)
                             if let link = package.url, let url = URL(string: link) { Link(link, destination: url).lineLimit(2) }
                             documentView(package)
                         }
                     }.frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                Text("LC Music Playerのライセンス").font(.title2)
+                Text(localized("LC Music Playerのライセンス", "LC Music Player License")).font(.title2)
                 if let package { documentView(package) }
             }
             if let error { Text(error).foregroundStyle(.secondary) }
@@ -134,7 +135,7 @@ struct AcknowledgementsView: View {
                 }.value
                 entries = result
                 selected = result.first?.id
-            } catch { self.error = "同梱のライセンス情報を読み込めません。アプリのビルド・同梱内容を確認してください。" }
+            } catch { self.error = localized("同梱のライセンス情報を読み込めません。アプリのビルド・同梱内容を確認してください。", "The bundled license information cannot be read. Check how the app was built and what it contains.") }
         }
         .onChange(of: selected) { _, _ in document = package?.documents.first }
         .task(id: document) {
@@ -146,7 +147,7 @@ struct AcknowledgementsView: View {
                 text = result
             } catch {
                 guard !Task.isCancelled else { return }
-                text = "この文書を読み込めません。アプリの同梱内容を確認してください。"
+                text = localized("この文書を読み込めません。アプリの同梱内容を確認してください。", "This document cannot be read. Check the contents of the app.")
             }
         }
     }
@@ -193,11 +194,11 @@ struct NoticeText: NSViewRepresentable {
         root = resourceRoot ?? resources.appendingPathComponent("ThirdPartyLicenses")
         self.licenseRoot = licenseRoot ?? resources.appendingPathComponent("LCMPLicense")
     }
+    public func updateTitle() { window?.title = localized("LCMP — ライセンス", "LCMP — Licenses") }
     public func show() {
         if window == nil {
             let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 760, height: 520),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            window.title = "LCMP — ライセンス"
             window.appearance = NSAppearance(named: .darkAqua)
             window.titlebarAppearsTransparent = false
             window.titleVisibility = .visible
@@ -213,6 +214,7 @@ struct NoticeText: NSViewRepresentable {
             window.center()
             self.window = window
         }
+        updateTitle()
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)
     }
@@ -222,14 +224,17 @@ struct AcknowledgementsButton: NSViewRepresentable {
     let action: () -> Void
     func makeCoordinator() -> Coordinator { Coordinator(action) }
     func makeNSView(context: Context) -> NSButton {
-        let button = NSButton(title: "ライセンス…", target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
+        let button = NSButton(title: localized("ライセンス…", "Licenses…"), target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
         button.bezelStyle = .rounded
         button.controlSize = .small
         button.setAccessibilityIdentifier("showAcknowledgements")
         button.setContentHuggingPriority(.required, for: .horizontal)
         return button
     }
-    func updateNSView(_ button: NSButton, context: Context) { context.coordinator.action = action }
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.action = action
+        button.title = localized("ライセンス…", "Licenses…")
+    }
     @MainActor final class Coordinator: NSObject {
         var action: () -> Void
         init(_ action: @escaping () -> Void) { self.action = action }
@@ -245,12 +250,12 @@ struct NoticeDocumentPicker: NSViewRepresentable {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
         button.target = context.coordinator
         button.action = #selector(Coordinator.changed(_:))
-        button.setAccessibilityLabel("収録文書")
         button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return button
     }
     func updateNSView(_ button: NSPopUpButton, context: Context) {
         context.coordinator.parent = self
+        button.setAccessibilityLabel(localized("収録文書", "Documents"))
         if button.itemArray.compactMap({ $0.representedObject as? String }) != documents.map(\.path) {
             button.removeAllItems()
             for document in documents {
@@ -285,7 +290,7 @@ struct NoticeDocumentPicker: View {
     let documents: [AcknowledgementDocument]
     @Binding var selection: AcknowledgementDocument?
     var body: some View {
-        Picker("収録文書", selection: $selection) {
+        Picker(localized("収録文書", "Documents"), selection: $selection) {
             ForEach(documents) { Text($0.title).tag(Optional($0)) }
         }.pickerStyle(.segmented)
     }
@@ -301,7 +306,7 @@ struct HSplitView<Content: View>: View {
 struct AcknowledgementsButton: View {
     let action: () -> Void
     var body: some View {
-        Button("ライセンス…", action: action).buttonStyle(SoftGlassButtonStyle()).accessibilityIdentifier("showAcknowledgements")
+        Button(localized("ライセンス…", "Licenses…"), action: action).buttonStyle(SoftGlassButtonStyle()).accessibilityIdentifier("showAcknowledgements")
     }
 }
 

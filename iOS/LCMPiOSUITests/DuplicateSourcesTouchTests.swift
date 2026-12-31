@@ -15,7 +15,7 @@ import XCTest
         try Self.silence.write(to: copies[0].appendingPathComponent("02 Other.wav"))
         try Self.silence.write(to: copies[1].appendingPathComponent("01 Song.wav"))
         app = XCUIApplication()
-        app.launchArguments = ["-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
+        app.launchArguments = ["-appLanguage", "ja", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
                                "-LCMPImportPaths", copies.map(\.path).joined(separator: ",")]
         app.launch()
         let tab = app.buttons["音源"].firstMatch
