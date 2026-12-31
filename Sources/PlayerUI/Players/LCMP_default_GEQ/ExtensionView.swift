@@ -49,6 +49,7 @@ public struct ExtensionView: View {
     @FocusState private var searchFocused: Bool
     @State private var rowDrag: RowDrag?
     @State private var reveal = UUID()
+    @State private var addGroupOpen = false
     private enum Screen { case list, chooser, manage, create, rename, add }
     #if os(iOS)
     private static let indexWidth: CGFloat = 22
@@ -66,7 +67,7 @@ public struct ExtensionView: View {
     private func designCard(_ design: VisualizationDesign) -> some View {
         let selected = presentation.visualizationDesign == design
         let accent = Color(red: 0.45, green: 0.95, blue: 0.36)
-        return Button { presentation.setVisualizationDesign(design) } label: {
+        return Button { presentation.setVisualizationDesign(design); presentation.guide.designChosen() } label: {
             HStack(spacing: 10) {
                 VisualizationThumbnail(design: design).frame(width: 64, height: 48).clipShape(RoundedRectangle(cornerRadius: 3))
                 VStack(alignment: .leading, spacing: 3) {
@@ -110,6 +111,7 @@ public struct ExtensionView: View {
                             .overlay(alignment: .bottom) { if presentation.section == section { Rectangle().fill(Color(red: 0.66, green: 0.85, blue: 0.74)).frame(height: 1) } }
                     }.buttonStyle(.plain).foregroundStyle(presentation.section == section ? Color.white.opacity(0.9) : Color.white.opacity(0.6))
                         .accessibilityLabel(section.title).accessibilityAddTraits(presentation.section == section ? .isSelected : [])
+                        .guideTarget(section.guideTarget)
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -124,7 +126,7 @@ public struct ExtensionView: View {
                     scrolled {
                         VStack(spacing: 8) {
                             ForEach(VisualizationDesign.allCases, id: \.self) { designCard($0) }
-                        }.padding(.vertical, 2).padding(.horizontal, 1)
+                        }.padding(.vertical, 2).padding(.horizontal, 1).guideTarget(.designs)
                     }.accessibilityIdentifier("visualizationDesign")
                 case .settings:
                     scrolled {
@@ -205,6 +207,8 @@ public struct ExtensionView: View {
                                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             #endif
                             Divider()
+                            linkRow(localized("案内を最初から見る", "Restart the guide")) { presentation.guide.restart(hasSongs: !library.document.tracks.isEmpty) }
+                            Divider()
                             Text(localized("このアプリについて", "About this app"))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(AppVersion.displayName)
@@ -237,11 +241,13 @@ public struct ExtensionView: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(PlayerGlassBackground()).foregroundStyle(.white.opacity(0.85))
+            .guideOverlay(.extensionPanel, playback: playback, library: library, presentation: presentation)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.12), lineWidth: 1).allowsHitTesting(false))
             .overlay(alignment: .bottom) { ExtensionResizeHandle(resize: resizeExtension).frame(height: 10).padding(.horizontal, 12) }
             .preferredColorScheme(.dark)
             .onChange(of: presentation.extensionVisible) { _, visible in if visible { openCurrent() } }
+            .onChange(of: guideScreen, initial: true) { _, screen in presentation.guide.screen = screen }
             .confirmationDialog(localized("プレイリストを削除しますか？音源は残ります。", "Delete the playlist? Its songs stay in the library."), isPresented: Binding(get: { confirmPlaylist != nil }, set: { if !$0 { confirmPlaylist = nil } })) {
                 Button(localized("プレイリストを削除", "Delete Playlist"), role: .destructive) { if let id = confirmPlaylist { library.deletePlaylist(id) }; confirmPlaylist = nil }
             }
@@ -262,6 +268,20 @@ public struct ExtensionView: View {
                 }
             }
         }
+    }
+    private var guideScreen: GuideScreen {
+        GuideScreen(page: screen == .list ? .list : screen == .add ? .add : .other, listName: viewed?.name,
+                    hasChoice: !checked.isEmpty, hasOpenGroup: addGroupOpen)
+    }
+    /// The guide's panel lies over the bottom of the lists in its last steps: what it hides can be scrolled out.
+    private var guideInset: CGFloat {
+        guard let step = presentation.guide.step else { return 0 }
+        return GuideOverlay.place(of: step, extensionVisible: true) == .extensionBottom ? 110 : 0
+    }
+    private func linkRow(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack { Text(title); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.secondary) }.padding(.vertical, 3).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
     private var sourceQuestion: String {
         let name = confirmSource.flatMap(library.track)?.name ?? ""
@@ -289,7 +309,8 @@ public struct ExtensionView: View {
         screen = .list; sourceID = nil; reveal = UUID()
     }
     private func scrolled<Content: View>(revealID: UUID? = nil, rowIndex: Int? = nil, @ViewBuilder content: () -> Content) -> some View {
-        ScrollView { content().frame(maxWidth: .infinity, alignment: .leading).background(RefinedScrollStyle(revealID: revealID, rowIndex: rowIndex)) }
+        ScrollView { content().frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, guideInset).background(RefinedScrollStyle(revealID: revealID, rowIndex: rowIndex)) }
+            .guideTarget(.scrollArea)
     }
     private func header(_ title: String, back: @escaping () -> Void) -> some View {
         HStack(spacing: 14) { Button(action: back) { Label(localized("戻る", "Back"), systemImage: "chevron.left") }.buttonStyle(.plain); Text(title).fontWeight(.medium).lineLimit(1); Spacer(minLength: 0) }
@@ -325,8 +346,10 @@ public struct ExtensionView: View {
                 }
             HStack(spacing: 8) {
                 Button { checked = []; screen = .add } label: { Label(localized("曲を追加", "Add Songs"), systemImage: "plus") }.disabled(viewed == nil || !library.canEdit)
+                    .guideTarget(.addSongs)
                 if let list = viewed, !list.entries.isEmpty, list.id != library.document.currentPlaylistID || library.currentEntry == nil {
                     Button { library.playPlaylist(list.id) } label: { Label(localized("このリストを再生", "Play This List"), systemImage: "play.fill") }.disabled(!library.canEdit)
+                        .guideTarget(.playThisList)
                 }
             }.buttonStyle(SoftGlassButtonStyle())
         case .chooser:
@@ -381,13 +404,14 @@ public struct ExtensionView: View {
                 }
             }
             scrolled {
-                SourceFolderSections(tracks: library.document.tracks, hidden: presentation.hidesAddedTracks ? addedIDs : []) { track in
+                SourceFolderSections(tracks: library.document.tracks, hidden: presentation.hidesAddedTracks ? addedIDs : [],
+                                     opensFirst: presentation.guide.opensFirstGroup, openChanged: { addGroupOpen = $0 }) { track in
                     let added = addedIDs.contains(track.id)
                     PlaylistTrackChoice(name: track.name, added: added,
                         selected: Binding(get: { checked.contains(track.id) }, set: { if $0 { checked.insert(track.id) } else { checked.remove(track.id) } }))
                         .frame(minHeight: 32)
                         .disabled(library.unavailable[track.id] != nil || !library.canEdit)
-                }.padding(.vertical, 3)
+                }.padding(.vertical, 3).guideTarget(.choices)
             }
             HStack(spacing: 8) {
                 Button { actions.files(viewed?.id) } label: { Label(localized("ファイルから…", "Files…"), systemImage: "folder") }.disabled(!library.canEdit)
@@ -396,7 +420,7 @@ public struct ExtensionView: View {
                 }
                 Button(localized("選んだ\(checked.count)曲を追加", "Add \(songCount(checked.count))")) {
                     if let id = viewed?.id { library.addTracks(library.document.tracks.filter { checked.contains($0.id) }.map(\.id), to: id); if library.error == nil { screen = .list } }
-                }.disabled(checked.isEmpty || !library.canEdit)
+                }.disabled(checked.isEmpty || !library.canEdit).guideTarget(.addChosen)
             }.buttonStyle(SoftGlassButtonStyle())
         }
     }
@@ -554,6 +578,7 @@ public struct ExtensionView: View {
                         Button { musicLibrary(nil) } label: { Label(localized("ミュージック", "Music"), systemImage: "music.note") }
                     }
                 }.fixedSize(horizontal: false, vertical: true).buttonStyle(SoftGlassButtonStyle()).labelStyle(CompactLabelStyle()).disabled(!library.canEdit)
+                    .guideTarget(.register)
             }
             scrolled {
                 SourceFolderList(tracks: library.document.tracks, unavailable: library.unavailable, canRemove: library.canEdit,

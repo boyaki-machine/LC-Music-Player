@@ -349,7 +349,7 @@ iPhone版は、個人のApple Developer Programのチームで、無料のアプ
 
 ### シミュレータで確かめるための起動引数
 
-- DEBUGビルドには、シミュレータで確かめるための起動引数があります。`-LCMPImportPaths <パス>,<パス>`はMac上のファイル・フォルダを選択画面なしで現在のリストに登録し、`-LCMPAutoplay YES`で再生を始めます。`-LCMPOrientation landscape`は横置きに（`-LCMPOrientationDelay <秒>`で回すまでの待ち時間）、`-LCMPExtension NO`は拡張画面を閉じた状態で起動します。`-LCMPControlSurfaces YES`はウィジェットの見本を各状態で並べます。
+- DEBUGビルドには、シミュレータで確かめるための起動引数があります。`-LCMPImportPaths <パス>,<パス>`はMac上のファイル・フォルダを選択画面なしで現在のリストに登録し、`-LCMPAutoplay YES`で再生を始めます。`-LCMPPickedPaths <パス>,<パス>`は、登録のボタンを押したときに選択画面を開かず、そのファイル・フォルダを選んだものとします。`-firstRunGuide 0`ははじめての案内を最初から出し、`-firstRunGuide finished`は出しません。`-LCMPOrientation landscape`は横置きに（`-LCMPOrientationDelay <秒>`で回すまでの待ち時間）、`-LCMPExtension NO`は拡張画面を閉じた状態で起動します。`-LCMPControlSurfaces YES`はウィジェットの見本を各状態で並べます。
 
 ## ライセンス情報の更新
 

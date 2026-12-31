@@ -7,7 +7,7 @@ import XCTest
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = XCUIApplication()
-        app.launchArguments = ["-appLanguage", "ja", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path]
+        app.launchArguments = ["-appLanguage", "ja", "-firstRunGuide", "finished", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path]
         app.launch()
         defer { app.terminate() }
         let settings = app.buttons["設定"].firstMatch

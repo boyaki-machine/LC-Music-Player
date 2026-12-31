@@ -75,6 +75,8 @@ struct LCMPDefaultGEQPlayerView: View {
         /// Touch target and symbol size of the transport buttons.
         var buttonSize: CGFloat = 44
         var symbolSize: CGFloat = 17
+        /// The width given to the panel, which the buttons may exceed on a narrow iPhone.
+        var visibleWidth: CGFloat?
         /// Horizontal offset of the volume popup from the centre: over the fifth of six buttons.
         var volumePopupOffset: CGFloat { 1.5 * (buttonSize + spacing) + 19.5 }
         static let window = Metrics(visualizationHeight: 144, controlsHeight: 66, spacing: 9, cornerRadius: 12, axisLabelSize: 9)
@@ -94,7 +96,7 @@ struct LCMPDefaultGEQPlayerView: View {
         static func panel(size: CGSize) -> Metrics {
             Metrics(visualizationHeight: nil, controlsHeight: 76, spacing: min(48, max(6, (size.width - 6 * 52 - 24) / 5)),
                     cornerRadius: 18, axisLabelSize: 13, insets: EdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 0),
-                    buttonSize: 52, symbolSize: 21)
+                    buttonSize: 52, symbolSize: 21, visibleWidth: size.width)
         }
     }
 
@@ -110,7 +112,7 @@ struct LCMPDefaultGEQPlayerView: View {
                             Label(localized("再生エラー・詳細を確認", "Playback error – see details"), systemImage: "exclamationmark.triangle")
                                 .font(.caption).padding(5).background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 4))
                         }.buttonStyle(.plain)
-                    } else if !canPlay {
+                    } else if !canPlay, presentation.guide.step == nil {
                         Button(localized("メニューから音源を選択", "Choose music from the menu")) { if !presentation.extensionVisible { toggleExtension() } }
                             .font(.caption).buttonStyle(.plain).padding(.top, 12)
                     }
@@ -129,6 +131,7 @@ struct LCMPDefaultGEQPlayerView: View {
                         .frame(maxHeight: .infinity, alignment: .bottom).offset(x: metrics.volumePopupOffset)
                 }
             }
+            .guideTarget(.animation)
             .padding(.top, metrics.insets.top).padding(.leading, metrics.insets.leading).padding(.trailing, metrics.insets.trailing)
             .background(metrics.visualizationHeight == nil ? LCMPDefaultGEQRenderer.background : .clear)
             .frame(height: metrics.visualizationHeight.map { $0 + metrics.insets.top })
@@ -140,7 +143,7 @@ struct LCMPDefaultGEQPlayerView: View {
                     if let library { library.togglePlayPause() } else { playback.togglePlayPause() }
                     pressed(.playPause)
                 }
-                    .keyboardShortcut(.space, modifiers: [])
+                    .keyboardShortcut(.space, modifiers: []).guideTarget(.play)
                 LEDButton(symbol: "forward.end.fill", label: localized("次の曲", "Next"), enabled: library?.canNext == true) { library?.next(); pressed(.next) }
                 LEDButton(symbol: "stop.fill", label: localized("停止", "Stop"), enabled: playback.canStop || library?.isPreparing == true, pulseColor: .orange) {
                     if let library { library.stop() } else { playback.stop() }
@@ -152,7 +155,7 @@ struct LCMPDefaultGEQPlayerView: View {
                     .background(VolumeClickRegion(handler: volumeOutsideClick))
                 LEDButton(symbol: "line.3.horizontal", label: localized("メニュー", "Menu"), activeColor: presentation.extensionVisible ? .green : nil) {
                     toggleExtension(); pressed(.menu)
-                }
+                }.guideTarget(.menu)
             }.environment(\.ledButtonSize, LEDButtonSize(frame: metrics.buttonSize, symbol: metrics.symbolSize))
                 .frame(maxWidth: .infinity).frame(height: metrics.controlsHeight)
                 .padding(.bottom, metrics.insets.bottom)
@@ -161,6 +164,7 @@ struct LCMPDefaultGEQPlayerView: View {
                 }
         }
         .foregroundStyle(.white.opacity(0.85))
+        .guideOverlay(.player, playback: playback, library: library, presentation: presentation, visibleWidth: metrics.visibleWidth)
         .clipShape(RoundedRectangle(cornerRadius: metrics.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: metrics.cornerRadius).stroke(.white.opacity(metrics.cornerRadius == 0 ? 0 : 0.12), lineWidth: 1))
     }

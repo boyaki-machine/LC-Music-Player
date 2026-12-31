@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // The sleep timer ends the evening by quitting, which also releases the audio device.
         library.onSleepTimerFinished = { NSApp.terminate(nil) }
         showPlayer()
+        presentation.guide.start(library: library)
     }
     private func makeWindow(size: CGSize, title: String) -> NSWindow {
         let window = PlayerWindow(contentRect: CGRect(origin: .zero, size: size),

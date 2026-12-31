@@ -37,6 +37,8 @@ public final class PlayerPresentation {
     public private(set) var extensionVisible = false
     public var section: ExtensionSection = .playlist
     public var selectingFile = false
+    /// The guide for a new listener. The host starts it once the library has been read.
+    @ObservationIgnored public let guide: FirstRunGuide
     @ObservationIgnored public let visualizationDriver = VisualizationDriver()
     @ObservationIgnored public let ermineChorusDriver = ErmineChorusDriver()
     @ObservationIgnored public let puppetShowDriver = PuppetShowDriver()
@@ -64,6 +66,7 @@ public final class PlayerPresentation {
         self.seekHideDelay = seekHideDelay; self.volumeHideDelay = volumeHideDelay
         self.alwaysOnDisplay = alwaysOnDisplay
         self.preferences = preferences
+        guide = FirstRunGuide(preferences: preferences)
         visualizationDesign = (preferences.object(forKey: VisualizationDesign.preferenceKey) as? String)
             .flatMap(VisualizationDesign.init(rawValue:)) ?? .fluorescentLED
         hidesAddedTracks = preferences.bool(forKey: Self.hidesAddedTracksKey)

@@ -16,7 +16,7 @@ import XCTest
         }
         app = XCUIApplication()
         // A library of its own, so the test neither sees nor changes the one in use.
-        app.launchArguments = ["-appLanguage", "ja", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
+        app.launchArguments = ["-appLanguage", "ja", "-firstRunGuide", "finished", "-LCMPLibraryFile", folder.appendingPathComponent("library.json").path,
                                "-LCMPImportPaths", music.map(\.path).joined(separator: ",")]
         app.launch()
         let tab = app.buttons["音源"].firstMatch

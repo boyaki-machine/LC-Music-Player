@@ -114,6 +114,19 @@
 - 設定の各項目（曲ごとの音量をそろえる・重低音を強調・最大音量を測定）は、名前の右端に操作（スイッチまたはセグメント）を置き、説明・目標音量・測定値はその下に字下げして、どの項目に属するかを示す。字下げした中でも、目標音量のPickerのような操作は右端に寄せる。
 - 「重低音を強調」はセグメント形式のPicker（切／弱／強）と説明を置き、`setBassEnhancement`へ渡す。再生中に変えても再生を続ける。段の仕様は[重低音の強調の実装設計](16_bass-enhancement-implementation.md)に記載する。
 
+### はじめての案内
+
+仕様は[UI・UX設計](01_ui-ux-design.md#7-はじめての案内)に記載する。macOSとiPhoneで同じ実装を使う。
+
+- 進み具合は`FirstRunGuide`（`PlayerPresentation.guide`）が持つ。アプリの入口は、ライブラリを読み込んだ後に`start(library:)`を1回呼ぶ。
+- UserDefaultsの`firstRunGuide`に、途中なら手順の番号（やり直しは`replay-`を付ける）、終わりなら`finished`を保存する。値がなく曲があれば`finished`を書く。ライブラリを読めなかったときは何も書かない。
+- 手順は、曲数・リストの曲数・再生の状態・シークバーの表示の変化（`Facts`）を`update(from:to:)`へ渡して進める。初めての案内では、すでに済んでいる操作も数える。やり直しでは、増えたか、始まったときだけ数える。1回の変化で2つの手順が済むこともある。デザインは、同じカードを押しても済んだことにするため、カードの操作から`designChosen()`を呼ぶ。
+- 説明の文と囲む場所は、`GuideCue.cue(for:in:)`が1つの値として同時に返す。文だけ、場所だけを別に決めない。
+- 囲む場所は、各部品に付けた`guideTarget(_:)`のanchor preferenceから求め、`GuideOverlay`がメインと拡張のそれぞれに重ねる。macOSでは2つのウィンドウが別のViewの階層なので、拡張の中の状態（開いている画面・リスト名・選択・まとまりの開閉）を`guide.screen`へ伝え、メイン側の説明にも使う。
+- 一覧の中の場所は、スクロールで見えている範囲（`scrollArea`）だけを囲む。
+- 暗くする面と緑の枠は操作を受けない（`allowsHitTesting(false)`）。説明の枠だけが操作を受ける。枠のにじみは太い線で描く。大きな枠に影を付けると、影が帯のように塗られるためである。
+- 「曲を追加」画面の先頭のまとまりは、`SourceFolderSections`の`opensFirst`で開く。タグの読み取りでまとまりが入れ替わっても、そのときの先頭を開いておく。
+
 ### ライセンスウィンドウ
 
 - ExtensionViewの`showAcknowledgements`コールバックを設定のボタンから呼ぶ。AppDelegateは`AcknowledgementsWindowController`を1つ所有し、メイン・拡張のdelegateを情報ウィンドウへ設定しない。
@@ -135,6 +148,8 @@
 1. 通常のテストで、配置の計算と状態の境界を確認する。
 2. `LCMP_UI_SNAPSHOTS="$PWD/build/ui-qa" ./scripts/swift.sh test --filter NativeViewTests`で、メインとポップアップのネイティブ描画を生成する。
 3. `ExtensionTabIconTests`で、LEDメーターのセルの配置、各ピクトグラムの描画と点灯・消灯の明るさ、各タブを選んだときの下線の位置（上端から36pt）を確認する。`LCMP_UI_SNAPSHOTS`を付けると各タブの画像を書き出す。
+
+4. `FirstRunGuideTests`で、案内を自動で出す条件、手順の進み方、続きからの再開とやり直し、説明の文と囲む場所の一致（画面の状態のすべての組み合わせ）を確認する。`GuideOverlayTests`で、日英のすべての説明が高さ144ptのアニメーション領域に収まることと、各手順で緑の枠が描かれることを確認する。`LCMP_UI_SNAPSHOTS`を付けると各手順の画像を書き出す。
 
 ### 手動確認
 

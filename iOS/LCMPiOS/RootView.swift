@@ -127,6 +127,13 @@ struct RootView: View {
 
     private func open(_ request: ImportRequest) {
         guard !importerShown, !moverShown else { return }
+        #if DEBUG
+        // UI tests: `-LCMPPickedPaths <path>,<path>` answers for the system's document picker.
+        if let paths = UserDefaults.standard.string(forKey: "LCMPPickedPaths") {
+            complete(request, paths.split(separator: ",").map { URL(fileURLWithPath: String($0)) })
+            return
+        }
+        #endif
         importRequest = request
         importerShown = true
     }
