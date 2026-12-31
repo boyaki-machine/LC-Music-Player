@@ -3,6 +3,7 @@ import Observation
 import ControlSurfaces
 import PlaybackCore
 import PlayerUI
+import Localization
 
 /// Shares the transport state with the home screen widgets when the App Group is available,
 /// and reloads them when it changes. Without the App Group the widgets show a toggle and
@@ -19,6 +20,18 @@ import PlayerUI
         self.playback = playback
         guard store.isShared else { return }
         track()
+        shareLanguage()
+    }
+
+    /// The widgets name their buttons in the language chosen in the app.
+    private func shareLanguage() {
+        let language = withObservationTracking { LanguageSettings.shared.choice } onChange: { [weak self] in
+            // Called before the new value is stored.
+            Task { @MainActor in self?.shareLanguage() }
+        }
+        guard store.language != language else { return }
+        store.write(language)
+        WidgetCenter.shared.reloadTimelines(ofKind: SharedTransportStore.widgetKind)
     }
 
     private func track() {

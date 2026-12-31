@@ -1,6 +1,7 @@
 import MediaPlayer
 import SwiftUI
 import LibraryCore
+import Localization
 
 /// The system picker for songs of the Music library. Only songs stored on the device without
 /// DRM can be read, so cloud-only and protected songs are not offered.
@@ -12,7 +13,7 @@ struct MusicLibraryPicker: UIViewControllerRepresentable {
         picker.allowsPickingMultipleItems = true
         picker.showsCloudItems = false
         picker.showsItemsWithProtectedAssets = false
-        picker.prompt = "LCMPに登録する曲を選んでください"
+        picker.prompt = localized("LCMPに登録する曲を選んでください", "Choose songs to add to LCMP")
         picker.delegate = context.coordinator
         return picker
     }

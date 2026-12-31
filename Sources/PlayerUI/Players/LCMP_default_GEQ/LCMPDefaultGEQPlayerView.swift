@@ -4,6 +4,7 @@ import AppKit
 import SwiftUI
 import PlaybackCore
 import LibraryCore
+import Localization
 
 struct LCMPDefaultGEQPlayerView: View {
     let playback: PlaybackController
@@ -24,7 +25,7 @@ struct LCMPDefaultGEQPlayerView: View {
         self.chooseFile = chooseFile; self.toggleExtension = toggleExtension
     }
     private var playLabel: String {
-        playback.state == .playing ? "一時停止" : playback.state == .paused ? "再開" : "再生"
+        playback.state == .playing ? localized("一時停止", "Pause") : playback.state == .paused ? localized("再開", "Resume") : localized("再生", "Play")
     }
     private var playColor: Color? {
         playback.state == .playing ? .green : playback.state == .paused ? .orange : nil
@@ -106,11 +107,11 @@ struct LCMPDefaultGEQPlayerView: View {
                 VStack {
                     if playback.error != nil || library?.error != nil {
                         Button { presentation.section = .source; if !presentation.extensionVisible { toggleExtension(); presentation.section = .source } } label: {
-                            Label("再生エラー・詳細を確認", systemImage: "exclamationmark.triangle")
+                            Label(localized("再生エラー・詳細を確認", "Playback error – see details"), systemImage: "exclamationmark.triangle")
                                 .font(.caption).padding(5).background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 4))
                         }.buttonStyle(.plain)
                     } else if !canPlay {
-                        Button("メニューから音源を選択") { if !presentation.extensionVisible { toggleExtension() } }
+                        Button(localized("メニューから音源を選択", "Choose music from the menu")) { if !presentation.extensionVisible { toggleExtension() } }
                             .font(.caption).buttonStyle(.plain).padding(.top, 12)
                     }
                     Spacer()
@@ -133,23 +134,23 @@ struct LCMPDefaultGEQPlayerView: View {
             .frame(height: metrics.visualizationHeight.map { $0 + metrics.insets.top })
             .frame(maxHeight: metrics.visualizationHeight == nil ? .infinity : nil)
             HStack(spacing: metrics.spacing) {
-                LEDButton(symbol: "backward.end.fill", label: "前の曲", enabled: library?.canPrevious == true) { library?.previous(); pressed(.previous) }
+                LEDButton(symbol: "backward.end.fill", label: localized("前の曲", "Previous"), enabled: library?.canPrevious == true) { library?.previous(); pressed(.previous) }
                 LEDButton(symbol: "play.fill", label: playLabel, enabled: canPlay,
                           activeColor: playColor, status: status) {
                     if let library { library.togglePlayPause() } else { playback.togglePlayPause() }
                     pressed(.playPause)
                 }
                     .keyboardShortcut(.space, modifiers: [])
-                LEDButton(symbol: "forward.end.fill", label: "次の曲", enabled: library?.canNext == true) { library?.next(); pressed(.next) }
-                LEDButton(symbol: "stop.fill", label: "停止", enabled: playback.canStop || library?.isPreparing == true, pulseColor: .orange) {
+                LEDButton(symbol: "forward.end.fill", label: localized("次の曲", "Next"), enabled: library?.canNext == true) { library?.next(); pressed(.next) }
+                LEDButton(symbol: "stop.fill", label: localized("停止", "Stop"), enabled: playback.canStop || library?.isPreparing == true, pulseColor: .orange) {
                     if let library { library.stop() } else { playback.stop() }
                     pressed(.stop)
                 }
 
                 LEDButton(symbol: playback.isMuted || playback.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                          label: "音量", activeColor: presentation.volumeVisible ? .green : nil) { presentation.volumeVisible.toggle(); pressed(.volume) }
+                          label: localized("音量", "Volume"), activeColor: presentation.volumeVisible ? .green : nil) { presentation.volumeVisible.toggle(); pressed(.volume) }
                     .background(VolumeClickRegion(handler: volumeOutsideClick))
-                LEDButton(symbol: "line.3.horizontal", label: "メニュー", activeColor: presentation.extensionVisible ? .green : nil) {
+                LEDButton(symbol: "line.3.horizontal", label: localized("メニュー", "Menu"), activeColor: presentation.extensionVisible ? .green : nil) {
                     toggleExtension(); pressed(.menu)
                 }
             }.environment(\.ledButtonSize, LEDButtonSize(frame: metrics.buttonSize, symbol: metrics.symbolSize))
@@ -177,7 +178,7 @@ struct LCMPDefaultGEQPlayerView: View {
                     presentation.cancelSeekHide()
                     if seekPreview == nil { seekSelection = playback.selectedURL }
                     seekPreview = $0
-                }), range: 0...max(1, playback.duration), vertical: false, label: "再生位置", commit: {
+                }), range: 0...max(1, playback.duration), vertical: false, label: localized("再生位置", "Playback position"), commit: {
                     // The library replays a track that has just ended; it holds the access the player gave up.
                     if let seekPreview, seekSelection == playback.selectedURL {
                         if let library { library.seek(to: seekPreview) } else { playback.seek(to: seekPreview) }
@@ -211,14 +212,14 @@ struct LCMPDefaultGEQPlayerView: View {
         // Side by side, so the slider takes the popup's whole height.
         HStack(spacing: 2) {
             NativeSlider(value: Binding(get: { Double(playback.volume) }, set: { playback.setVolume(Float($0)); presentation.volumeInteraction() }),
-                         range: 0...1, vertical: true, label: "アプリ内音量", cancel: { presentation.closeOverlays() },
+                         range: 0...1, vertical: true, label: localized("アプリ内音量", "App volume"), cancel: { presentation.closeOverlays() },
                          volumeCurve: true, trackingChanged: presentation.trackVolume)
                 .frame(width: Self.volumeSliderWidth).frame(maxHeight: .infinity)
             VStack(spacing: 0) {
                 Text("\(Int((Double(playback.volume) * 100).rounded()))%").font(.system(size: 10, design: .monospaced))
                     .fixedSize().padding(.top, 4)
                 Spacer(minLength: 0)
-                LEDButton(symbol: "speaker.slash.fill", label: playback.isMuted ? "ミュート解除" : "ミュート",
+                LEDButton(symbol: "speaker.slash.fill", label: playback.isMuted ? localized("ミュート解除", "Unmute") : localized("ミュート", "Mute"),
                           activeColor: playback.isMuted ? .green : nil) { playback.toggleMute(); presentation.volumeInteraction() }
                     .environment(\.ledButtonSize, Self.volumeMuteSize)
             }.frame(width: Self.volumeMuteSize.frame)

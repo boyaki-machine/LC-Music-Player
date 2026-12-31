@@ -1,3 +1,4 @@
+import Localization
 #if os(macOS)
 import AppKit
 import SwiftUI
@@ -17,7 +18,11 @@ struct GlassSurface: NSViewRepresentable {
 struct AnimationDragSurface: NSViewRepresentable {
     let toggleSeek: () -> Void
     func makeNSView(context: Context) -> DragView { DragView() }
-    func updateNSView(_ view: DragView, context: Context) { view.toggleSeek = toggleSeek }
+    func updateNSView(_ view: DragView, context: Context) {
+        view.toggleSeek = toggleSeek
+        view.setAccessibilityLabel(localized("シークバーの表示切替", "Show or hide the seek bar"))
+        view.setAccessibilityHelp(localized("ドラッグでウィンドウを移動します。", "Drag to move the window."))
+    }
 
     final class DragView: NSView {
         var toggleSeek: (() -> Void)?
@@ -30,8 +35,6 @@ struct AnimationDragSurface: NSViewRepresentable {
             super.init(frame: frame)
             setAccessibilityElement(true)
             setAccessibilityRole(.button)
-            setAccessibilityLabel("シークバーの表示切替")
-            setAccessibilityHelp("ドラッグでウィンドウを移動します。")
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
         override func mouseDown(with event: NSEvent) {
@@ -90,11 +93,11 @@ struct NativeSlider: NSViewRepresentable {
         slider.onCommit = { context.coordinator.parent.commit?() }
         slider.onCancel = { context.coordinator.parent.cancel?() }
         slider.onFocusChanged = { context.coordinator.parent.focusChanged?($0) }
-        slider.setAccessibilityLabel(label)
         return slider
     }
     func updateNSView(_ slider: NSSlider, context: Context) {
         context.coordinator.parent = self
+        slider.setAccessibilityLabel(label)
         slider.minValue = range.lowerBound
         slider.maxValue = range.upperBound
         if let slider = slider as? CommitSlider { slider.volumeCurve = volumeCurve }

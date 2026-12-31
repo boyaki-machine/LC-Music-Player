@@ -7,6 +7,7 @@ import PlaybackCore
 import LibraryCore
 import PlayerUI
 import OSLog
+import Localization
 
 @main
 @MainActor
@@ -44,14 +45,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         mainWindow = makeWindow(size: WindowLayout.mainSize, title: "LCMP")
-        extensionWindow = makeWindow(size: WindowLayout.extensionSize, title: "LCMP 拡張")
+        extensionWindow = makeWindow(size: WindowLayout.extensionSize, title: "LCMP")
         mainWindow.contentView = NSHostingView(rootView: PlayerView(playback: playback, presentation: presentation, library: library,
                                             chooseFile: chooseFile, toggleExtension: toggleExtension))
         extensionWindow.contentView = NSHostingView(rootView: ExtensionView(playback: playback, presentation: presentation, library: library, actions: LibraryActions(files: { [weak self] id in self?.selectSources(folder: false, target: id) }, folder: { [weak self] in self?.selectSources(folder: true) }, repair: { [weak self] id in self?.repairSource(id) }, importPlaylist: importPlaylist, exportPlaylist: exportPlaylist), resizeExtension: { [weak self] height in self?.resizeExtension(to: height) }, showAcknowledgements: { [weak self] in self?.acknowledgements.show() }))
         mainWindow.delegate = self
         extensionWindow.delegate = self
         mainWindow.center()
-        installMenus()
+        applyLanguage()
         // Only the player's own windows: the open panel's window handles its own keys.
         editingShortcuts = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             // Local monitors run on the main thread.
@@ -172,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             defer { presentation.selectingFile = false; activePanel = nil }
             let panel = NSOpenPanel()
             activePanel = panel
-            panel.title = folder ? "音楽フォルダを登録" : "音楽ファイルを登録"; panel.prompt = "登録"
+            panel.title = folder ? localized("音楽フォルダを登録", "Add Music Folder") : localized("音楽ファイルを登録", "Add Music Files"); panel.prompt = localized("登録", "Add")
             panel.canChooseFiles = !folder; panel.canChooseDirectories = folder; panel.allowsMultipleSelection = !folder
             if !folder { panel.allowedContentTypes = SupportedAudio.extensions.compactMap { UTType(filenameExtension: $0) } }
             if await panel.beginSheetModal(for: presentation.extensionVisible ? extensionWindow : mainWindow) == .OK {
@@ -185,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         presentation.selectingFile = true
         Task { @MainActor in
             defer { presentation.selectingFile = false; activePanel = nil }
-            let panel = NSOpenPanel(); panel.title = "音源ファイルを選び直す"; panel.prompt = "選択"
+            let panel = NSOpenPanel(); panel.title = localized("音源ファイルを選び直す", "Choose the Audio File Again"); panel.prompt = localized("選択", "Choose")
             activePanel = panel
             panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
             panel.allowedContentTypes = SupportedAudio.extensions.compactMap { UTType(filenameExtension: $0) }
@@ -197,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         presentation.selectingFile = true
         Task { @MainActor in
             defer { presentation.selectingFile = false; activePanel = nil }
-            let panel = NSOpenPanel(); panel.title = "M3U8を読み込む"; panel.canChooseDirectories = false
+            let panel = NSOpenPanel(); panel.title = localized("M3U8を読み込む", "Import M3U8"); panel.canChooseDirectories = false
             activePanel = panel
             panel.allowedContentTypes = [UTType(filenameExtension: "m3u8") ?? .plainText]
             if await panel.beginSheetModal(for: presentation.extensionVisible ? extensionWindow : mainWindow) == .OK, let url = panel.url { await library.importM3U8(url) }
@@ -208,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         presentation.selectingFile = true
         Task { @MainActor in
             defer { presentation.selectingFile = false; activePanel = nil }
-            let panel = NSSavePanel(); panel.title = "M3U8を書き出す"
+            let panel = NSSavePanel(); panel.title = localized("M3U8を書き出す", "Export M3U8")
             activePanel = panel
             panel.allowedContentTypes = [UTType(filenameExtension: "m3u8") ?? .plainText]
             panel.nameFieldStringValue = list.name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".m3u8"
@@ -224,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         alert.informativeText = M3U8OutsidePaths.explanation
         let choices: [M3U8OutsidePaths] = [.fileName, .fullPath]
         for choice in choices { alert.addButton(withTitle: choice.label) }
-        alert.addButton(withTitle: "キャンセル").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: localized("キャンセル", "Cancel")).keyEquivalent = "\u{1b}"
         let index = await alert.beginSheetModal(for: window).rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         return choices.indices.contains(index) ? choices[index] : nil
     }
@@ -253,6 +254,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         default: return true
         }
     }
+    /// The menus and window titles are AppKit's own copies of the text, so they are made again on a change.
+    private func applyLanguage() {
+        withObservationTracking {
+            installMenus()
+            extensionWindow.title = localized("LCMP 拡張", "LCMP Extension")
+            acknowledgements.updateTitle()
+        } onChange: { [weak self] in
+            // Called before the new value is stored.
+            Task { @MainActor in self?.applyLanguage() }
+        }
+    }
     private func installMenus() {
         let bar = NSMenu()
         func menu(_ title: String, items: [(String, Selector, String)]) {
@@ -265,13 +277,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             root.submenu = submenu; bar.addItem(root)
         }
-        menu("LCMP", items: [("LCMPについて", #selector(showAbout), ""), ("LCMPを終了", #selector(quitPlayer), "q")])
+        menu("LCMP", items: [(localized("LCMPについて", "About LCMP"), #selector(showAbout), ""), (localized("LCMPを終了", "Quit LCMP"), #selector(quitPlayer), "q")])
         bar.items.last?.submenu?.insertItem(.separator(), at: 1)
-        menu("ファイル", items: [("音楽ファイルを登録…", #selector(chooseFile), "o"), ("M3U8を読み込む…", #selector(importPlaylist), "i"), ("閉じる", #selector(closePlayer), "w")])
-        menu("再生", items: [("再生／一時停止", #selector(playPause), " "), ("停止", #selector(stopPlayback), ".")])
+        menu(localized("ファイル", "File"), items: [(localized("音楽ファイルを登録…", "Add Music Files…"), #selector(chooseFile), "o"), (localized("M3U8を読み込む…", "Import M3U8…"), #selector(importPlaylist), "i"), (localized("閉じる", "Close"), #selector(closePlayer), "w")])
+        menu(localized("再生", "Playback"), items: [(localized("再生／一時停止", "Play/Pause"), #selector(playPause), " "), (localized("停止", "Stop"), #selector(stopPlayback), ".")])
         bar.items.last?.submenu?.items.first?.keyEquivalentModifierMask = []
-        menu("表示", items: [("シークバー", #selector(toggleSeek), "s"), ("音量", #selector(toggleVolume), "u"), ("拡張画面", #selector(toggleExtension), "e")])
-        menu("ウィンドウ", items: [("最小化", #selector(minimizePlayer), "m"), ("プレイヤーを表示", #selector(revealPlayer), "0")])
+        menu(localized("表示", "View"), items: [(localized("シークバー", "Seek Bar"), #selector(toggleSeek), "s"), (localized("音量", "Volume"), #selector(toggleVolume), "u"), (localized("拡張画面", "Extension"), #selector(toggleExtension), "e")])
+        menu(localized("ウィンドウ", "Window"), items: [(localized("最小化", "Minimize"), #selector(minimizePlayer), "m"), (localized("プレイヤーを表示", "Show Player"), #selector(revealPlayer), "0")])
         NSApp.mainMenu = bar
     }
 }

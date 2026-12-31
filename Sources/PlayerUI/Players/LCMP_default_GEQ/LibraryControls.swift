@@ -3,6 +3,7 @@ import AppKit
 #endif
 import SwiftUI
 import LibraryCore
+import Localization
 
 #if os(macOS)
 /// Fixed native button rectangles keep thin glyphs easy to click.
@@ -31,7 +32,7 @@ struct PlaylistRowActions: NSViewRepresentable {
         context.coordinator.parent = self
         for (index, button) in view.subviews.compactMap({ $0 as? NSButton }).enumerated() {
             button.isEnabled = [canMoveUp, canMoveDown, canRemove][index]
-            let label = name + ["を上へ", "を下へ", "をリストから外す"][index]
+            let label = [PlaylistRowLabels.up, PlaylistRowLabels.down, PlaylistRowLabels.remove][index](name)
             button.setAccessibilityLabel(label); button.toolTip = label
         }
     }
@@ -57,6 +58,13 @@ struct PlaylistRowActions: NSViewRepresentable {
 
 #endif
 
+/// What the row buttons are called, on both platforms.
+enum PlaylistRowLabels {
+    static func up(_ name: String) -> String { localized("\(name)を上へ", "Move \(name) up") }
+    static func down(_ name: String) -> String { localized("\(name)を下へ", "Move \(name) down") }
+    static func remove(_ name: String) -> String { localized("\(name)をリストから外す", "Remove \(name) from the playlist") }
+}
+
 struct PlaylistTrackChoice: View {
     let name: String
     let added: Bool
@@ -64,13 +72,13 @@ struct PlaylistTrackChoice: View {
     var body: some View {
         Toggle(isOn: $selected) {
             HStack(spacing: 6) {
-                OverflowTitle(name: name, help: name + "\n" + (added ? "このプレイリストに追加済みです。再度選ぶと重複して追加します。" : "このプレイリストに追加します。"))
+                OverflowTitle(name: name, help: name + "\n" + (added ? localized("このプレイリストに追加済みです。再度選ぶと重複して追加します。", "Already in this playlist. Choosing it again adds a duplicate.") : localized("このプレイリストに追加します。", "Adds it to this playlist.")))
                     .foregroundStyle(added ? Color.white.opacity(0.55) : Color.white.opacity(0.85))
-                if added { Text("追加済").font(.ui(10)).foregroundStyle(Color(red: 0.65, green: 0.79, blue: 0.72)).fixedSize() }
+                if added { Text(localized("追加済", "Added")).font(.ui(10)).foregroundStyle(Color(red: 0.65, green: 0.79, blue: 0.72)).fixedSize() }
             }
         }.toggleStyle(.checkbox)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel("\(name)\(added ? "、このプレイリストに追加済" : "")")
+            .accessibilityLabel(name + (added ? localized("、このプレイリストに追加済", ", already in this playlist") : ""))
     }
 }
 
@@ -79,7 +87,12 @@ struct PlaylistTrackChoice: View {
 struct ExtensionResizeHandle: NSViewRepresentable {
     var resize: (CGFloat) -> Void
     func makeNSView(context: Context) -> Grip { Grip() }
-    func updateNSView(_ view: Grip, context: Context) { view.resize = resize }
+    func updateNSView(_ view: Grip, context: Context) {
+        view.resize = resize
+        view.setAccessibilityLabel(localized("拡張ウィンドウの高さ", "Extension window height"))
+        view.setAccessibilityHelp(localized("上下にドラッグ、または上下キーで高さを変更します。", "Drag up or down, or press the up and down arrow keys, to change the height."))
+        view.toolTip = localized("上下にドラッグして高さを変更", "Drag up or down to change the height")
+    }
 
     final class Grip: NSView {
         var resize: (CGFloat) -> Void = { _ in }
@@ -89,9 +102,6 @@ struct ExtensionResizeHandle: NSViewRepresentable {
             super.init(frame: frame)
             setAccessibilityElement(true)
             setAccessibilityRole(.splitter)
-            setAccessibilityLabel("拡張ウィンドウの高さ")
-            setAccessibilityHelp("上下にドラッグ、または上下キーで高さを変更します。")
-            toolTip = "上下にドラッグして高さを変更"
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
         override var acceptsFirstResponder: Bool { true }
@@ -216,8 +226,8 @@ struct HideAddedToggle: View {
                 .foregroundStyle(isOn ? ShuffleToggle.litColor : .white.opacity(0.45))
                 .shadow(color: isOn ? ShuffleToggle.litColor.opacity(0.6) : .clear, radius: 4)
                 .frame(width: 32, height: 28).contentShape(Rectangle()).padding(.vertical, -6)
-        }.buttonStyle(.plain).help("追加済みの曲を隠す").accessibilityLabel("追加済みの曲を隠す")
-            .accessibilityValue(isOn ? "オン" : "オフ").accessibilityAddTraits(isOn ? .isSelected : [])
+        }.buttonStyle(.plain).help(localized("追加済みの曲を隠す", "Hide songs already added")).accessibilityLabel(localized("追加済みの曲を隠す", "Hide songs already added"))
+            .accessibilityValue(isOn ? localized("オン", "On") : localized("オフ", "Off")).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -250,8 +260,8 @@ struct ShuffleToggle: View {
                 .shadow(color: isOn ? Self.litColor.opacity(0.6) : .clear, radius: 4)
                 // A 32×28pt hit area that does not make the header row taller.
                 .frame(width: 32, height: 28).contentShape(Rectangle()).padding(.vertical, -6)
-        }.buttonStyle(.plain).help("ランダム再生").accessibilityLabel("ランダム再生")
-            .accessibilityValue(isOn ? "オン" : "オフ").accessibilityAddTraits(isOn ? .isSelected : [])
+        }.buttonStyle(.plain).help(localized("ランダム再生", "Shuffle")).accessibilityLabel(localized("ランダム再生", "Shuffle"))
+            .accessibilityValue(isOn ? localized("オン", "On") : localized("オフ", "Off")).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -275,20 +285,20 @@ struct SleepTimerToggle: View {
         .onTapGesture(perform: toggle)
         .onLongPressGesture(minimumDuration: 0.5) { choosing = true }
         .popover(isPresented: $choosing, arrowEdge: .bottom) { choices }
-        .help("スリープタイマー（長押しで曲数を選ぶ）")
-        .accessibilityElement().accessibilityAddTraits(.isButton).accessibilityLabel("スリープタイマー")
-        .accessibilityValue(timer.map { "オン、残り\($0.remainingSongs)曲" } ?? "オフ、\(count)曲")
+        .help(localized("スリープタイマー（長押しで曲数を選ぶ）", "Sleep timer (press and hold to choose the number of songs)"))
+        .accessibilityElement().accessibilityAddTraits(.isButton).accessibilityLabel(localized("スリープタイマー", "Sleep timer"))
+        .accessibilityValue(timer.map { localized("オン、残り\($0.remainingSongs)曲", "On, \(songCount($0.remainingSongs)) left") } ?? localized("オフ、\(count)曲", "Off, \(songCount(count))"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityAction(.default, toggle)
-        .accessibilityAction(named: "曲数を選ぶ") { choosing = true }
+        .accessibilityAction(named: localized("曲数を選ぶ", "Choose the number of songs")) { choosing = true }
     }
     private var choices: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("再生する曲数").font(.ui(11)).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 6)
+            Text(localized("再生する曲数", "Songs to play")).font(.ui(11)).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 6)
             ForEach(SleepTimer.choices, id: \.self) { value in
                 Button { choosing = false; choose(value) } label: {
                     HStack {
-                        Text("\(value)曲")
+                        Text(songCount(value))
                         Spacer(minLength: 24)
                         if value == (timer?.count ?? count) { Image(systemName: "checkmark").foregroundStyle(ShuffleToggle.litColor) }
                     }.padding(.horizontal, 14).frame(minHeight: 36).contentShape(Rectangle())
@@ -312,8 +322,8 @@ struct AlwaysOnToggle: View {
                 .foregroundStyle(color)
                 .shadow(color: display.isRequested ? color.opacity(0.6) : .clear, radius: 4)
                 .frame(width: 44, height: 32).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("常時表示").accessibilityLabel("常時表示")
-            .accessibilityValue(display.keepsAwake ? "オン" : display.isHeldBackByBattery ? "電池残量が少ないため解除中" : "オフ")
+        }.buttonStyle(.plain).help(localized("常時表示", "Always-on display")).accessibilityLabel(localized("常時表示", "Always-on display"))
+            .accessibilityValue(display.keepsAwake ? localized("オン", "On") : display.isHeldBackByBattery ? localized("電池残量が少ないため解除中", "Released because the battery is low") : localized("オフ", "Off"))
             .accessibilityAddTraits(display.isRequested ? .isSelected : [])
     }
 }

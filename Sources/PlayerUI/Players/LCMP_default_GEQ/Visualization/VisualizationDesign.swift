@@ -1,6 +1,7 @@
 import AnalysisCore
 import AudioProcessingCore
 import VisualizationKit
+import Localization
 
 /// Visualizations this player UI can show in its animation area. Switching keeps the controls,
 /// playback and volume unchanged; only the drawing and its driver change.
@@ -14,21 +15,21 @@ public enum VisualizationDesign: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .fluorescentLED: "Last Century イコライザー"
-        case .ermineChorus: "MICRIGAIKE コジョーズ"
-        case .puppetShow: "教育番組"
-        case .radioCassette: "Last Century ラジカセ"
+        case .fluorescentLED: localized("Last Century イコライザー", "Last Century Equalizer")
+        case .ermineChorus: localized("MICRIGAIKE コジョーズ", "MICRIGAIKE Kojoes")
+        case .puppetShow: localized("教育番組", "Educational TV")
+        case .radioCassette: localized("Last Century ラジカセ", "Last Century Boombox")
         }
     }
 
     /// The line under the title on the selection card (up to two lines).
     public var tagline: String {
         switch self {
-        case .fluorescentLED: "1990年代の懐かしさをお届け"
+        case .fluorescentLED: localized("1990年代の懐かしさをお届け", "Bringing back the feel of the 1990s")
         // Break after the comma rather than in the middle of a word.
-        case .ermineChorus: "山上の素敵な秘湯では、\n毎晩オコジョ達がステージを開くらしい..."
-        case .puppetShow: "思ってたのと違うけど、これはこれで味がある。絵心が欲しい..."
-        case .radioCassette: "カセットテープで聞いた、あの頃のワクワクを再び。"
+        case .ermineChorus: localized("山上の素敵な秘湯では、\n毎晩オコジョ達がステージを開くらしい...", "At a secret mountain hot spring,\nstoats take the stage every night...")
+        case .puppetShow: localized("思ってたのと違うけど、これはこれで味がある。絵心が欲しい...", "Not what I pictured, but it has charm. If only I could draw...")
+        case .radioCassette: localized("カセットテープで聞いた、あの頃のワクワクを再び。", "Relive the thrill of listening on cassette tape.")
         }
     }
 

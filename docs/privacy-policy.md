@@ -3,6 +3,7 @@
 [README](../README.md)に戻る。
 
 - 制定日：2026年11月1日
+- 改定日：2026年12月31日
 - 対象：LC Music Player（LCMP）のiPhone版とmacOS版
 
 [English follows the Japanese text.](#english)
@@ -22,7 +23,9 @@ LCMPは、次の情報をアプリの機能のために端末の中に保存し�
 - 出力先の機器（ヘッドフォンなど）ごとの音量（接続し直したときに同じ音量へ戻すために使います）
 - ホーム画面のウィジェットに渡す再生の状態（iPhone版）
 
-これらはアプリを削除すると端末から消えます。
+iPhone版では、これらはアプリを削除すると端末から消えます。
+
+Mac版では、再インストールしたときに続きから使えるよう、アプリを削除してもこれらの情報はMacに保管されます。不要な場合は、Finderで`~/Library/Containers/io.github.boyaki-machine.LC-Music-Player`を削除すると、いつでもすべて消せます。
 
 ### 端末の機能や情報へのアクセス
 
@@ -44,7 +47,7 @@ LCMPは、次の情報をアプリの機能のために端末の中に保存し�
 
 ## English
 
-Effective date: November 1, 2026. This policy applies to LC Music Player (LCMP) for iPhone and macOS.
+Effective date: November 1, 2026. Last revised: December 31, 2026. This policy applies to LC Music Player (LCMP) for iPhone and macOS.
 
 ### Information we collect
 
@@ -59,7 +62,9 @@ LCMP stores the following on your device only, to provide its features. None of 
 - Volume levels for each output device, such as headphones (used to restore the same volume when you reconnect)
 - Playback status passed to the Home Screen widget (iPhone)
 
-This information is removed from your device when you delete the app.
+On iPhone, this information is removed from your device when you delete the app.
+
+On Mac, this information stays on your Mac when you delete the app, so you can pick up where you left off if you reinstall it. If you no longer need it, you can remove all of it at any time by deleting `~/Library/Containers/io.github.boyaki-machine.LC-Music-Player` in the Finder.
 
 ### Access to device features and information
 

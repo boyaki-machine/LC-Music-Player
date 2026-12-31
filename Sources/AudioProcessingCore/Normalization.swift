@@ -1,16 +1,17 @@
 import Foundation
 import AVFAudio
+import Localization
 
 public enum AudioProcessingFailure: Error, LocalizedError {
     case unsupportedProfile, invalidMeasurement, invalidSettings, storageLimit, outputChanged, missingPlan
     public var errorDescription: String? {
         switch self {
-        case .unsupportedProfile: "この音声形式では音量自動調整を利用できません。"
-        case .invalidMeasurement: "音量の測定結果を確認できません。"
-        case .invalidSettings: "音量自動調整の設定が無効です。"
-        case .storageLimit: "音量測定の一時記録の上限に達しました。"
-        case .outputChanged: "出力形式が変わりました。再生を準備し直してください。"
-        case .missingPlan: "音量測定と補正の準備が必要です。"
+        case .unsupportedProfile: localized("この音声形式では音量自動調整を利用できません。", "Volume leveling is not available for this audio format.")
+        case .invalidMeasurement: localized("音量の測定結果を確認できません。", "The loudness measurement could not be verified.")
+        case .invalidSettings: localized("音量自動調整の設定が無効です。", "The volume leveling settings are invalid.")
+        case .storageLimit: localized("音量測定の一時記録の上限に達しました。", "The temporary storage limit for loudness measurement was reached.")
+        case .outputChanged: localized("出力形式が変わりました。再生を準備し直してください。", "The output format changed. Please prepare playback again.")
+        case .missingPlan: localized("音量測定と補正の準備が必要です。", "Loudness measurement and correction must be prepared first.")
         }
     }
 }

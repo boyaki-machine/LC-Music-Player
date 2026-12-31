@@ -272,6 +272,7 @@ open /tmp/LCMP-check.dmg
 make test
 ```
 
+- `LCMP_TEST_LANGUAGE=ja`で表示の言語を日本語に固定します。Macの言語が日本語でなくても同じ結果になります（`make ios-test`も同じです）。
 - `LCMP_TEST_AUDIO_OUTPUT=0`を明示し、`--no-parallel`で通常のテストを行います。生成器のPythonテストも含みます。
 - テストの前後で`~/Library/Preferences`の`lcmp-*.plist`の件数を比べ、増えていたら失敗にします。
 - 長時間の負荷試験用の`LCMP_*`環境変数を設定したシェルでは、その設定を解除してから実行してください。

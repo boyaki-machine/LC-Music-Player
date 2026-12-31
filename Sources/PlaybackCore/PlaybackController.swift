@@ -3,6 +3,7 @@ import Observation
 import OSLog
 import AnalysisCore
 import AudioProcessingCore
+import Localization
 
 /// The shutdown steps and their timings, never song names or paths. Console: subsystem `io.github.boyaki-machine.LC-Music-Player`.
 extension Logger {
@@ -18,7 +19,7 @@ public final class PlaybackController {
     public private(set) var selectedURL: URL?
     public private(set) var duration: TimeInterval = 0
     public private(set) var error: PlaybackError?
-    public private(set) var message = "音楽ファイルを選択してください。"
+    public private(set) var message = localized("音楽ファイルを選択してください。", "Choose a music file.")
     public private(set) var volume: Float = 0.25
     public private(set) var isMuted = false
     /// An extra factor on the app volume, used by the sleep timer's fade. It never changes
@@ -93,11 +94,11 @@ public final class PlaybackController {
             duration = next.duration
             state = .ready
             error = nil
-            message = "再生できます。"
+            message = localized("再生できます。", "Ready to play.")
             return true
         } catch {
             self.error = (error as? PlaybackError) ?? .loadingFailed(error.localizedDescription)
-            message = "ファイルを選択できませんでした。"
+            message = localized("ファイルを選択できませんでした。", "The file could not be selected.")
             return false
         }
     }
@@ -116,7 +117,7 @@ public final class PlaybackController {
             backend?.volume = outputVolume
             backend?.bassEnhancement = bassEnhancement
             selectedURL = url; self.duration = duration; state = .ready
-            error = nil; message = "再生できます。"; connectAnalysis()
+            error = nil; message = localized("再生できます。", "Ready to play."); connectAnalysis()
             return true
         } catch { self.error = .loadingFailed(error.localizedDescription); return false }
     }
@@ -140,7 +141,7 @@ public final class PlaybackController {
             next.bassEnhancement = bassEnhancement
             state = .ready
             error = nil
-            message = "再生できます。"
+            message = localized("再生できます。", "Ready to play.")
             connectAnalysis()
             return true
         } catch {
@@ -151,7 +152,7 @@ public final class PlaybackController {
 
     public func selectionCancelled() {
         error = nil
-        message = "ファイル選択を取り消しました。"
+        message = localized("ファイル選択を取り消しました。", "File selection was cancelled.")
     }
 
     public func togglePlayPause(using access: FileLease? = nil) {
@@ -163,13 +164,13 @@ public final class PlaybackController {
                 try backend.pause()
                 state = .paused
                 analysisFrame = nil
-                message = "一時停止中"
+                message = localized("一時停止中", "Paused")
             case .paused:
                 invalidateAnalysis()
                 connectAnalysis()
                 try backend.resume()
                 state = .playing
-                message = "再生中"
+                message = localized("再生中", "Playing")
             default:
                 guard let selectedURL else { return }
                 lease = try access ?? lease ?? fileAccess.acquire(selectedURL)
@@ -177,7 +178,7 @@ public final class PlaybackController {
                 bindEvents(to: backend)
                 try backend.play()
                 state = .playing
-                message = "再生中"
+                message = localized("再生中", "Playing")
             }
             error = nil
             onActivityChange?()
@@ -191,7 +192,7 @@ public final class PlaybackController {
         endRun()
         state = .stopped
         error = nil
-        message = "停止中"
+        message = localized("停止中", "Stopped")
         onActivityChange?()
     }
 
@@ -251,7 +252,7 @@ public final class PlaybackController {
             endRun()
             state = .finished
             error = nil
-            message = "再生が終了しました。"
+            message = localized("再生が終了しました。", "Playback finished.")
             onActivityChange?()
             return
         }
@@ -282,7 +283,7 @@ public final class PlaybackController {
         duration = 0
         state = .empty
         error = nil
-        message = "音楽ファイルを選択してください。"
+        message = localized("音楽ファイルを選択してください。", "Choose a music file.")
         onActivityChange?()
     }
 
@@ -293,13 +294,13 @@ public final class PlaybackController {
         switch event {
         case .finished:
             state = .finished
-            message = "再生が終了しました。"
+            message = localized("再生が終了しました。", "Playback finished.")
             error = nil
             onNaturalFinish?()
         case .failed(let failure):
             state = .failed
             error = failure
-            message = "再生が停止しました。"
+            message = localized("再生が停止しました。", "Playback stopped.")
         case .outputChanged: break
         }
         onActivityChange?()
@@ -312,7 +313,7 @@ public final class PlaybackController {
         analysisFrame = nil
         state = .paused
         error = nil
-        message = "音声出力が変わったため一時停止しました。"
+        message = localized("音声出力が変わったため一時停止しました。", "Paused because the audio output changed.")
         onActivityChange?()
     }
 

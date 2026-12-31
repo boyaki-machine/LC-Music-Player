@@ -1,6 +1,7 @@
 import WidgetKit
 import SwiftUI
 import ControlSurfaces
+import Localization
 
 /// The home screen widgets (small and medium). The app reloads them when the state changes.
 struct PlayerWidget: Widget {
@@ -11,7 +12,7 @@ struct PlayerWidget: Widget {
             PlayerWidgetView(state: entry.state)
         }
         .configurationDisplayName("LC Music Player")
-        .description("LCMPの再生を操作します。曲名は表示しません。")
+        .description(localized("LCMPの再生を操作します。曲名は表示しません。", "Controls LCMP's playback. Song titles are never shown."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 
@@ -23,11 +24,17 @@ struct PlayerWidget: Widget {
 
     struct Provider: TimelineProvider {
         func placeholder(in context: Context) -> Entry { Entry(date: .now, state: .stopped) }
+        /// The state and the language the app shares.
+        private func current() -> Entry {
+            let store = SharedTransportStore.appGroup()
+            LanguageSettings.shared.adopt(store.language)
+            return Entry(date: .now, state: store.state)
+        }
         func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-            completion(Entry(date: .now, state: SharedTransportStore.appGroup().state))
+            completion(current())
         }
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-            completion(Timeline(entries: [Entry(date: .now, state: SharedTransportStore.appGroup().state)], policy: .never))
+            completion(Timeline(entries: [current()], policy: .never))
         }
     }
 }

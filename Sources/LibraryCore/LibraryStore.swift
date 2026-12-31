@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import PreprocessingCore
+import Localization
 
 @MainActor public protocol LibraryPersistence {
     func load() throws -> LibraryDocument
@@ -101,7 +102,7 @@ public struct ResumeSource: Codable, Equatable, Sendable {
             catch LibraryFailure.futureVersion { throw LibraryFailure.futureVersion }
             catch { throw LibraryFailure.invalidDocument }
             damagedMain = fm.fileExists(atPath: url.path)
-            recoveryMessage = "正常なバックアップを読み込みました。元の保存データは保持します。"
+            recoveryMessage = localized("正常なバックアップを読み込みました。元の保存データは保持します。", "A good backup was loaded. The original data file was kept.")
             // The backup is not the library the state file belongs to.
             saved = nil; return doc
         }

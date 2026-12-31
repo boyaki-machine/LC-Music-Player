@@ -1,5 +1,6 @@
 import MetalKit
 import SwiftUI
+import Localization
 
 public struct PuppetShowView: View {
     /// Loading usually ends within this; the notice is shown only when it takes longer (the first showing after an
@@ -32,8 +33,8 @@ public struct PuppetShowView: View {
         .task { try? await Task.sleep(for: Self.preparingDelay); delayPassed = true }
         .onChange(of: reduceMotion) { _, value in driver.reduceMotion = value }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("教育番組、4人のパペットが音楽に合わせて歌い、背景の時間が移り変わるアニメーション")
-        .accessibilityValue(preparing ? "舞台を準備中" : driver.waitingForData ? "解析データ待ち" : "")
+        .accessibilityLabel(localized("教育番組、4人のパペットが音楽に合わせて歌い、背景の時間が移り変わるアニメーション", "Educational TV, an animation of four puppets singing to the music while the time of day changes behind them"))
+        .accessibilityValue(preparing ? localized("舞台を準備中", "Preparing the stage") : driver.waitingForData ? localized("解析データ待ち", "Waiting for analysis data") : "")
         .allowsHitTesting(false)
     }
 }
@@ -43,7 +44,7 @@ struct PuppetShowPreparingNotice: View {
     var body: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small).tint(.white)
-            Text("舞台を準備しています…").font(.caption).foregroundStyle(.white)
+            Text(localized("舞台を準備しています…", "Preparing the stage…")).font(.caption).foregroundStyle(.white)
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(.black.opacity(0.35), in: Capsule())

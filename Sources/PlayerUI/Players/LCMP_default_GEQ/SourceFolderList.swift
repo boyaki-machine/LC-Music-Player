@@ -1,6 +1,7 @@
 import SwiftUI
 import LibraryCore
 import PlaybackCore
+import Localization
 
 struct SourceFolderGroup: Identifiable {
     enum Kind: Equatable {
@@ -25,15 +26,15 @@ struct SourceFolderGroup: Identifiable {
     var directory: URL? { if case .folder(let url) = kind { url } else { nil } }
     var isAlbum: Bool { if case .album = kind { true } else { false } }
     /// What the group is called in the remove button and its confirmation.
-    var kindName: String { isAlbum ? "アルバム" : "フォルダ" }
+    var kindName: String { isAlbum ? localized("アルバム", "album") : localized("フォルダ", "folder") }
     /// The default group cannot be removed at once, against mistaken taps.
     var isRemovable: Bool { kind != .unsorted }
     var name: String {
         switch kind {
-        case .unsorted: return "デフォルト"
+        case .unsorted: return localized("デフォルト", "Default")
         case .album(_, let title, let artist): return showsArtist ? artist.map { "\(title) — \($0)" } ?? title : title
         case .folder(let directory):
-            if directory.scheme == SupportedAudio.mediaLibraryScheme { return "ミュージック" }
+            if directory.scheme == SupportedAudio.mediaLibraryScheme { return localized("ミュージック", "Music") }
             return directory.lastPathComponent.isEmpty ? directory.path : directory.lastPathComponent
         }
     }
@@ -141,7 +142,7 @@ struct SourceFolderList: View {
                     Button { select(track.id) } label: {
                         HStack { details(track); Spacer(minLength: 4) }.frame(minHeight: 40).contentShape(Rectangle())
                     }.buttonStyle(.plain)
-                    if canRemove { SourceRemoveButton(label: "「\(track.name)」を除外") { removeTrack(track) } }
+                    if canRemove { SourceRemoveButton(label: localized("「\(track.name)」を除外", "Remove “\(track.name)”")) { removeTrack(track) } }
                     Button { select(track.id) } label: {
                         Image(systemName: "chevron.right").font(.ui(11)).foregroundStyle(.secondary)
                             .frame(width: Self.chevronWidth, height: 40, alignment: .trailing).contentShape(Rectangle())
@@ -160,11 +161,11 @@ struct SourceFolderList: View {
                 HStack(spacing: 4) {
                     Text(track.reference.lastKnownURL.pathExtension.uppercased())
                     if let count = marks.memberships[track.id] {
-                        Text("· \(Image(systemName: "music.note.list"))\(count)").accessibilityLabel("\(count)つのリストに入っています")
-                            .help("\(count)つのプレイリストに入っています")
+                        Text("· \(Image(systemName: "music.note.list"))\(count)").accessibilityLabel(localized("\(count)つのリストに入っています", "In \(count) \(count == 1 ? "playlist" : "playlists")"))
+                            .help(localized("\(count)つのプレイリストに入っています", "In \(count) \(count == 1 ? "playlist" : "playlists")"))
                     }
                     if marks.duplicates.contains(track.id) {
-                        Text("· 重複").foregroundStyle(Self.duplicateColor).help("同じ曲が別のファイルでも登録されています")
+                        Text(localized("· 重複", "· Duplicate")).foregroundStyle(Self.duplicateColor).help(localized("同じ曲が別のファイルでも登録されています", "The same song is also registered as another file"))
                     }
                 }.font(.ui(11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
             }
@@ -238,9 +239,9 @@ struct SourceFolderSections<Row: View>: View {
                 case .track(let track, _): row(track).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 26)
                 }
             }
-            if tracks.isEmpty { Text("ファイルやフォルダを登録してください。").foregroundStyle(.secondary).padding(.vertical, 16) }
+            if tracks.isEmpty { Text(localized("ファイルやフォルダを登録してください。", "Add files or folders.")).foregroundStyle(.secondary).padding(.vertical, 16) }
             else if groups.isEmpty {
-                Text(searching ? "一致する曲はありません。" : "未追加の曲はありません。").foregroundStyle(.secondary).padding(.vertical, 16)
+                Text(searching ? localized("一致する曲はありません。", "No matching songs.") : localized("未追加の曲はありません。", "No songs left to add.")).foregroundStyle(.secondary).padding(.vertical, 16)
             }
         }
         .onChange(of: query) { closedWhileSearching = [] }
@@ -250,7 +251,7 @@ struct SourceFolderSections<Row: View>: View {
             if let selection {
                 Button { SourceSelection.toggle(group.tracks, in: &selection.wrappedValue) } label: {
                     SourceCheckbox(state: SourceSelection.state(of: group.tracks, in: selection.wrappedValue)).frame(width: 20, height: 24).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("\(group.kindName)「\(group.name)」の\(group.tracks.count)曲を選択")
+                }.buttonStyle(.plain).accessibilityLabel(localized("\(group.kindName)「\(group.name)」の\(group.tracks.count)曲を選択", "Select \(songCount(group.tracks.count)) in the \(group.kindName) “\(group.name)”"))
             }
             HStack(spacing: 6) {
                 Image(systemName: "chevron.right").font(.ui(10, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
@@ -258,15 +259,15 @@ struct SourceFolderSections<Row: View>: View {
                 Image(systemName: group.isAlbum ? "opticaldisc" : "folder").foregroundStyle(.white.opacity(0.6))
                 OverflowTitle(name: group.name).fontWeight(.medium)
                 Spacer(minLength: 4)
-                Text("\(group.tracks.count)曲").font(.ui(11)).foregroundStyle(.secondary)
+                Text(songCount(group.tracks.count)).font(.ui(11)).foregroundStyle(.secondary)
             }
             .frame(minHeight: 24).contentShape(Rectangle())
             .onTapGesture { toggle(group, open: open, searching: searching) }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
-            .accessibilityValue(open ? "開いています" : "閉じています")
+            .accessibilityValue(open ? localized("開いています", "Expanded") : localized("閉じています", "Collapsed"))
             .accessibilityAction { toggle(group, open: open, searching: searching) }
             if let removeFolder, group.isRemovable {
-                SourceRemoveButton(label: "\(group.kindName)「\(group.name)」を除外") { removeFolder(group) }
+                SourceRemoveButton(label: localized("\(group.kindName)「\(group.name)」を除外", "Remove the \(group.kindName) “\(group.name)”")) { removeFolder(group) }
             }
         }.padding(.trailing, trailing)
     }

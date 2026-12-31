@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 import PlaybackCore
 @testable import ControlSurfaces
+import Localization
 @testable import PlayerUI
 
 @Suite struct TransportStateMappingTests {
@@ -67,6 +68,9 @@ import PlaybackCore
         store.write(.playing)
         #expect(!store.isShared)
         #expect(store.state == nil)
+        // The widgets then follow the system's language.
+        store.write(LanguageChoice.english)
+        #expect(store.language == .automatic)
     }
 
     /// The test bundle has no App Group in its Info.plist.
