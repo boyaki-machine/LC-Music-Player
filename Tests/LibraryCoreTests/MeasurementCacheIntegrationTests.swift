@@ -58,6 +58,14 @@ private actor AuditedPreprocessor: AudioPreprocessing {
         #expect(await processor.statistics().peakScans == 1)
         let beforeExclusion = await audited.audits.count
         store.fail = false; model.excludeTrack(track)
+        // Kept while the exclusion can be undone, so that the song is not measured again.
+        try await audited.waitForAudit(of: [track], after: beforeExclusion)
+        #expect(model.undoRemoval() && model.track(track) != nil)
+        _ = try await processor.measure(url, ownerID: track)
+        #expect(await processor.statistics().peakScans == 1)
+        model.excludeTrack(track)
+        // The next edit gives the undo up, and with it the measurement.
+        _ = model.createPlaylist("次")
         try await audited.waitForAudit(of: [], after: beforeExclusion)
         let reopened = AudioPreprocessor(cache: config)
         _ = try await reopened.measure(url)

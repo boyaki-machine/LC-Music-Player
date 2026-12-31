@@ -10,6 +10,9 @@ import Localization
     public private(set) var document = LibraryDocument()
     /// Track positions in `document`; every assignment goes through `publish(_:)`.
     @ObservationIgnored private var trackIndex: [UUID: Int] = [:]
+    /// The document before the last removal, while `undoRemoval` can bring it back: until the next
+    /// edit of the library or a playlist. Not kept across launches.
+    @ObservationIgnored private var beforeRemoval: LibraryDocument?
     public private(set) var unavailable: [UUID: String] = [:]
     public private(set) var error: String?
     public private(set) var message: String?
@@ -184,26 +187,67 @@ import Localization
 
     private func auditMeasurementCache() {
         guard preprocessingEnabled else { return }
-        let owners = Set(document.tracks.map(\.id)), previous = cacheAuditTask
+        let owners = keptTrackIDs, previous = cacheAuditTask
         cacheAuditTask = Task { [preprocessor] in
             await previous?.value
             await preprocessor.reconcileCacheOwners(owners)
         }
     }
-    @discardableResult private func commit(_ next: LibraryDocument) -> Bool {
+    /// The library's tracks and those an undo can bring back, whose measurements and marks stay until then.
+    private var keptTrackIDs: Set<UUID> { Set(document.tracks.map(\.id)).union(beforeRemoval?.tracks.map(\.id) ?? []) }
+    /// Saves and shows an edit. `undo` is the document `undoRemoval` returns to afterwards: an edit
+    /// other than a removal leaves none.
+    @discardableResult private func commit(_ next: LibraryDocument, undo: LibraryDocument? = nil) -> Bool {
         guard editsEnabled else { return false }
         let next = next.prunedShuffleCycles()
         do {
             try next.validate(); try store.save(next)
             let oldEntry = document.currentEntryID
-            publish(next); error = nil
+            publish(next); beforeRemoval = undo; error = nil
             auditMeasurementCache()
-            let trackIDs = Set(next.tracks.map(\.id))
+            let trackIDs = keptTrackIDs
             unavailable = unavailable.filter { id, _ in trackIDs.contains(id) }
             if oldEntry != nil && next.currentEntryID != oldEntry { playback.close() }
             if preprocessingEnabled { restartNextPreparation() }
             return true
         } catch { self.error = localized("保存できませんでした。\(error.localizedDescription)", "Could not save. \(error.localizedDescription)"); return false }
+    }
+    /// A removal that changes nothing leaves the last one to undo.
+    private func commitRemoval(_ next: LibraryDocument) -> Bool {
+        guard next != document else { return commit(next, undo: beforeRemoval) }
+        // An undo returns to where the current track was.
+        if next.currentEntryID != document.currentEntryID { rememberPosition() }
+        return commit(next, undo: document)
+    }
+    /// Takes back the last removal from a playlist or the library, or of a playlist, unless something
+    /// has been edited since. Songs and lists return to their places; what was selected, refreshed or
+    /// read meanwhile stays. A removed current song is selected again without playing, unless another
+    /// one has been chosen.
+    @discardableResult public func undoRemoval() -> Bool {
+        guard canEdit, let before = beforeRemoval else { return false }
+        var next = before
+        for i in next.tracks.indices { if let kept = track(next.tracks[i].id) { next.tracks[i] = kept } }
+        next.currentPlaylistID = document.currentPlaylistID; next.currentEntryID = document.currentEntryID
+        let returnsToCurrent = document.currentEntryID == nil && before.currentEntryID != nil
+        if document.currentEntryID == nil {
+            next.currentPlaylistID = before.currentPlaylistID; next.currentEntryID = before.currentEntryID
+        }
+        // An entry moved to a remaining copy (`excludeDuplicates`) and chosen since keeps playing that copy.
+        let chosen = Set([document.currentEntryID, selectionIntent?.entry].compactMap { $0 })
+        let now = Dictionary(document.playlists.flatMap(\.entries).map { ($0.id, $0.trackID) }, uniquingKeysWith: { first, _ in first })
+        for list in next.playlists.indices {
+            for i in next.playlists[list].entries.indices where chosen.contains(next.playlists[list].entries[i].id) {
+                if let trackID = now[next.playlists[list].entries[i].id] { next.playlists[list].entries[i].trackID = trackID }
+            }
+        }
+        // The shuffle cycles return too, unless they have moved on; the songs then count as not played.
+        var removed = before; removed.playlists = document.playlists
+        if removed.prunedShuffleCycles().shuffleCycles != document.shuffleCycles { next.shuffleCycles = document.shuffleCycles }
+        guard commit(next) else { return false }
+        message = nil
+        readMissingTags()
+        if returnsToCurrent, selectionIntent == nil { readAheadCurrent(cause: "undo") }
+        return true
     }
 
     // MARK: Playlist editing (each edit is one validated, saved commit)
@@ -224,7 +268,7 @@ import Localization
         guard canEdit else { return }
         var next = document; next.playlists.removeAll { $0.id == id }
         if next.currentPlaylistID == id { next.currentPlaylistID = nil; next.currentEntryID = nil }
-        _ = commit(next)
+        _ = commitRemoval(next)
     }
     public func addTracks(_ ids: [UUID], to playlistID: UUID) {
         guard canEdit, let i = document.playlists.firstIndex(where: { $0.id == playlistID }),
@@ -235,7 +279,7 @@ import Localization
         guard canEdit, let i = document.playlists.firstIndex(where: { $0.id == playlistID }) else { return }
         var next = document; next.playlists[i].entries.removeAll { $0.id == id }
         if next.currentEntryID == id { next.currentEntryID = nil }
-        if commit(next) { message = localized("曲をリストから外しました。", "Removed the song from the playlist.") }
+        if commitRemoval(next) { message = localized("曲をリストから外しました。", "Removed the song from the playlist.") }
     }
     public func moveEntry(_ id: UUID, in playlistID: UUID, offset: Int) {
         guard canEdit, let i = document.playlists.firstIndex(where: { $0.id == playlistID }),
@@ -265,7 +309,7 @@ import Localization
         next.tracks.removeAll { ids.contains($0.id) }
         for i in next.playlists.indices { next.playlists[i].entries.removeAll { ids.contains($0.trackID) } }
         let removed = document.tracks.count - next.tracks.count
-        if commit(next), removed > 1 { message = localized("\(removed)曲をライブラリから除外しました。", "Removed \(songCount(removed)) from the library.") }
+        if commitRemoval(next), removed > 1 { message = localized("\(removed)曲をライブラリから除外しました。", "Removed \(songCount(removed)) from the library.") }
     }
     /// Removes the chosen copies of songs registered more than once (`DuplicateTracks`). A playlist
     /// entry of a removed copy moves to a remaining copy, the one in the most playlists, unless the
@@ -295,7 +339,7 @@ import Localization
             }
         }
         let removed = document.tracks.count - next.tracks.count
-        if commit(next) { message = localized("\(removed)曲を除外しました。", "Removed \(songCount(removed)).")
+        if commitRemoval(next) { message = localized("\(removed)曲を除外しました。", "Removed \(songCount(removed)).")
             + (moved > 0 ? localized("リストの\(moved)曲は残した方に付け替えました。", " \(songCount(moved)) in playlists now \(moved == 1 ? "uses" : "use") the kept copy.") : "") }
     }
     /// Whether each track stores its audio without loss, left out where unknown. Only M4A files are
@@ -342,14 +386,17 @@ import Localization
     /// seek bar works before it; the whole library is checked in the background. Nothing waits for the
     /// read-ahead: play prepares the current entry itself if it is not ready (`togglePlayPause`).
     public func restore() {
+        readAheadCurrent(cause: "restore")
+        refreshAvailability()
+    }
+    private func readAheadCurrent(cause: String) {
         if canEdit, let list = document.currentPlaylistID, let entry = document.currentEntryID, currentTrack != nil {
             let resume = resumePosition.flatMap { $0.playlistID == list && $0.entryID == entry ? $0 : nil }
-            Logger.selection.notice("Restoring the last track\(resume == nil ? "" : " at its saved position", privacy: .public)")
+            Logger.selection.notice("Restoring the last track (\(cause, privacy: .public))\(resume == nil ? "" : " at its saved position", privacy: .public)")
             if preprocessingEnabled {
-                beginPreparedSelection(entry, playlistID: list, autoPlay: false, startsTrack: true, resume: resume, cause: "restore")
+                beginPreparedSelection(entry, playlistID: list, autoPlay: false, startsTrack: true, resume: resume, cause: cause)
             } else if selectEntry(entry, in: list), let resume { applyResume(resume) }
         }
-        refreshAvailability()
     }
     /// Readability is transient. A missing file never removes a persisted entry.
     /// Checks every track on another thread in batches, so neither launch nor opening the list
@@ -385,7 +432,7 @@ import Localization
             }
             // Saving the refreshed references leaves a failure shown meanwhile, such as the last track's, in place.
             let shown = self.error
-            if next != self.document, self.commit(next) { self.error = shown }
+            if next != self.document, self.commit(next, undo: self.beforeRemoval) { self.error = shown }
         }
         return availabilityTask
     }
@@ -527,7 +574,7 @@ import Localization
         if enabled, let list = next.currentPlaylistID, let entry = next.currentEntryID {
             next.shuffleCycles = [ShuffleCycle(playlistID: list, first: entry)]
         }
-        if next != document, editsEnabled, commit(next) { return }
+        if next != document, editsEnabled, commit(next, undo: beforeRemoval) { return }
         if preprocessingEnabled { restartNextPreparation() }
     }
     /// The played entries of the current playlist's cycle.

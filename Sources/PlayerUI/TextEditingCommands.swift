@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 
-/// The player has no Edit menu: nothing in it edits anything. Text fields and selectable text in
+/// The player has no Edit menu. Text fields and selectable text in
 /// the player's own windows still take the standard shortcuts: the app's key monitor passes them
 /// here, and they go to the window's first responder. Nothing is added to the main menu, which
 /// the sandboxed open panel mirrors; a hidden Edit menu there left the panel unresponsive.
@@ -20,9 +20,11 @@ public enum TextEditingCommands {
         return commands.first { $0.key == key && $0.shift == modifiers.contains(.shift) }?.action
     }
     /// Sends the shortcut's action along the window's responder chain. False when it is not an
-    /// editing shortcut or nothing there takes it, so the event goes on as usual.
-    public static func perform(_ event: NSEvent, in window: NSWindow) -> Bool {
+    /// editing shortcut or nothing there takes it, so the event goes on as usual. Undo belongs to the
+    /// text being edited; anywhere else `undo` takes it, since a window answers it without any effect.
+    @MainActor public static func perform(_ event: NSEvent, in window: NSWindow, undo: () -> Void) -> Bool {
         guard let action = action(for: event), let responder = window.firstResponder else { return false }
+        if action == Selector(("undo:")), (responder as? NSText)?.isEditable != true { undo(); return true }
         return responder.tryToPerform(action, with: nil)
     }
 }

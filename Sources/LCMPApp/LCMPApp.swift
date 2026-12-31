@@ -60,7 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let handled = MainActor.assumeIsolated {
                 guard let self, let window = event.window,
                       [self.mainWindow, self.extensionWindow, self.acknowledgements.window].contains(where: { $0 === window }) else { return false }
-                return TextEditingCommands.perform(event, in: window)
+                return TextEditingCommands.perform(event, in: window) {
+                    if window !== self.acknowledgements.window { self.library.undoRemoval() }
+                }
             }
             return handled ? nil : event
         }

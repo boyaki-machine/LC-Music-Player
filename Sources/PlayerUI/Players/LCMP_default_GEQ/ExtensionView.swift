@@ -252,16 +252,18 @@ public struct ExtensionView: View {
                 Button(localized("プレイリストを削除", "Delete Playlist"), role: .destructive) { if let id = confirmPlaylist { library.deletePlaylist(id) }; confirmPlaylist = nil }
             }
             .confirmationDialog(sourceQuestion, isPresented: Binding(get: { confirmSource != nil }, set: { if !$0 { confirmSource = nil } })) {
-                Button(localized("ライブラリから除外", "Remove from Library"), role: .destructive) { if let id = confirmSource { library.excludeTrack(id) }; confirmSource = nil; sourceID = nil }
+                Button(localized("ライブラリから除外", "Remove from Library"), role: .destructive) { searchFocused = false; if let id = confirmSource { library.excludeTrack(id) }; confirmSource = nil; sourceID = nil }
             }
             .confirmationDialog(folderQuestion,
                                 isPresented: Binding(get: { confirmFolder != nil }, set: { if !$0 { confirmFolder = nil } })) {
-                Button(confirmFolder?.isAlbum == true ? localized("アルバムを除外", "Remove Album") : localized("フォルダを除外", "Remove Folder"), role: .destructive) { if let group = confirmFolder { library.excludeTracks(group.tracks.map(\.id)) }; confirmFolder = nil }
+                Button(confirmFolder?.isAlbum == true ? localized("アルバムを除外", "Remove Album") : localized("フォルダを除外", "Remove Folder"), role: .destructive) { searchFocused = false; if let group = confirmFolder { library.excludeTracks(group.tracks.map(\.id)) }; confirmFolder = nil }
             }
             .confirmationDialog(duplicateSelection
                                 ? localized("選んだ\(selectedSources.count)曲を、ライブラリから除外します。プレイリストに入っている曲は、残す方の曲に付け替えます。元ファイルは削除しません。", "Removes the \(songCount(selectedSources.count)) you selected from the library. Playlists that contain them will use the kept copies. The original files are not deleted.")
                                 : localized("選んだ\(selectedSources.count)曲を、ライブラリと各プレイリストから除外します。元ファイルは削除しません。", "Removes the \(songCount(selectedSources.count)) you selected from the library and all playlists. The original files are not deleted."), isPresented: $confirmSelection) {
                 Button(localized("\(selectedSources.count)曲を除外", "Remove \(songCount(selectedSources.count))"), role: .destructive) {
+                    // Command-Z then takes back the removal, not the words of the search.
+                    searchFocused = false
                     let ids = library.document.tracks.map(\.id).filter(selectedSources.contains)
                     if duplicateSelection { library.excludeDuplicates(ids) } else { library.excludeTracks(ids) }
                     selectedSources = []; selectingSources = false; duplicateSelection = false

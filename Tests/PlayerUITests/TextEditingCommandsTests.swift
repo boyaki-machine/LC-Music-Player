@@ -30,14 +30,38 @@ import Testing
         let field = NSTextField(frame: CGRect(x: 0, y: 0, width: 200, height: 24))
         window.contentView?.addSubview(field)
         // Without a text field in focus, nothing takes the paste and the event goes on.
-        #expect(!TextEditingCommands.perform(key("v", .command, in: window), in: window))
+        #expect(!TextEditingCommands.perform(key("v", .command, in: window), in: window) {})
         window.makeFirstResponder(field)
         let editor = try #require(window.firstResponder as? NSTextView)
         // Select All shows the delivery; copy and paste would touch the user's clipboard.
         editor.string = "LCMP"
-        #expect(TextEditingCommands.perform(key("a", .command, in: window), in: window))
+        #expect(TextEditingCommands.perform(key("a", .command, in: window), in: window) {})
         #expect(editor.selectedRange() == NSRange(location: 0, length: 4))
-        #expect(!TextEditingCommands.perform(key("o", .command, in: window), in: window))
+        #expect(!TextEditingCommands.perform(key("o", .command, in: window), in: window) {})
+    }
+
+    /// A window answers undo without any effect, so only a field being edited keeps the shortcut.
+    @Test func undoGoesToTheTextBeingEditedAndElsewhereToTheApp() throws {
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 40), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let field = NSTextField(frame: CGRect(x: 0, y: 0, width: 200, height: 24))
+        let label = NSTextView(frame: CGRect(x: 0, y: 24, width: 200, height: 16)); label.isEditable = false
+        window.contentView?.addSubview(field); window.contentView?.addSubview(label)
+        var undone = 0
+        func press(_ modifiers: NSEvent.ModifierFlags = .command) -> Bool {
+            TextEditingCommands.perform(key("z", modifiers, in: window), in: window) { undone += 1 }
+        }
+        #expect(press() && undone == 1)
+        window.makeFirstResponder(field)
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.insertText("LCMP", replacementRange: editor.selectedRange())
+        #expect(press() && undone == 1 && editor.string.isEmpty)
+        // Text that can only be selected has nothing to undo.
+        window.makeFirstResponder(label)
+        #expect(press() && undone == 2)
+        _ = press([.command, .shift])
+        #expect(undone == 2)
     }
 }
 #endif
