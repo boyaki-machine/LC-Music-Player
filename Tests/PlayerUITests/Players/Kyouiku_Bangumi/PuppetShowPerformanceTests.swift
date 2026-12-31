@@ -5,8 +5,9 @@ import Testing
 @testable import PlayerUI
 @testable import VisualizationKit
 
-/// Load and per-frame cost of the puppet show. Run in release to judge the numbers:
-/// LCMP_PUPPET_PERF=1 ./scripts/swift.sh test -c release --filter PuppetShowPerformanceTests
+/// Load and per-frame cost of the puppet show. Run in release to judge the numbers (the tests use
+/// internals and debug-only hooks, hence the two compiler flags):
+/// LCMP_PUPPET_PERF=1 ./scripts/swift.sh test -c release -Xswiftc -enable-testing -Xswiftc -DDEBUG --filter PuppetShowPerformanceTests
 @MainActor
 @Suite(.serialized) struct PuppetShowPerformanceTests {
     nonisolated static var enabled: Bool { ProcessInfo.processInfo.environment["LCMP_PUPPET_PERF"] == "1" }

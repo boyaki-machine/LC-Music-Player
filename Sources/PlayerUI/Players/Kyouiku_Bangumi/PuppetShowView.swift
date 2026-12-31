@@ -1,6 +1,7 @@
 import MetalKit
 import SwiftUI
 import Localization
+import VisualizationKit
 
 public struct PuppetShowView: View {
     /// Loading usually ends within this; the notice is shown only when it takes longer (the first showing after an
@@ -20,7 +21,8 @@ public struct PuppetShowView: View {
         let preparing = Self.showsPreparing(loading: loader.loading, delayPassed: delayPassed)
         Group {
             if let renderer = loader.renderer {
-                PuppetShowStageView(renderer: renderer, scene: driver.scene)
+                // Reads no scene here: the stage follows the driver itself and redraws only its own layer.
+                PuppetShowStageView(renderer: renderer, driver: driver)
             } else {
                 // While loading, and without Metal or the art, there is only the morning sky.
                 ZStack {
@@ -53,11 +55,15 @@ struct PuppetShowPreparingNotice: View {
     }
 }
 
-/// Draws only when the driver publishes a new scene: the view is paused and redrawn on demand.
+/// Draws only when the driver publishes a new scene: the view is paused and redrawn on demand. It follows
+/// the driver itself, so a new scene does not update SwiftUI.
 @MainActor
 final class PuppetShowStageCoordinator: NSObject, MTKViewDelegate {
     let renderer: PuppetShowRenderer
-    var scene = PuppetShowScene()
+    private(set) var scene = PuppetShowScene()
+    weak var view: MTKView?
+    private lazy var follower = FrameFollower<PuppetShowDriver>(read: { [unowned self] in scene = $0.scene },
+                                                                redraw: { [unowned self] in redraw() })
     init(renderer: PuppetShowRenderer) { self.renderer = renderer }
 
     func makeView() -> MTKView {
@@ -72,7 +78,19 @@ final class PuppetShowStageCoordinator: NSObject, MTKViewDelegate {
         #if os(macOS)
         view.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         #endif
+        self.view = view
         return view
+    }
+
+    /// Shows `driver`'s scenes from now on; nil stops following.
+    func follow(_ driver: PuppetShowDriver?) { follower.follow(driver) }
+
+    private func redraw() {
+        #if os(macOS)
+        view?.needsDisplay = true
+        #else
+        view?.setNeedsDisplay()
+        #endif
     }
 
     nonisolated func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
@@ -93,23 +111,19 @@ final class PuppetShowStageCoordinator: NSObject, MTKViewDelegate {
 #if os(macOS)
 struct PuppetShowStageView: NSViewRepresentable {
     let renderer: PuppetShowRenderer
-    let scene: PuppetShowScene
+    let driver: PuppetShowDriver
     func makeCoordinator() -> PuppetShowStageCoordinator { PuppetShowStageCoordinator(renderer: renderer) }
     func makeNSView(context: Context) -> MTKView { context.coordinator.makeView() }
-    func updateNSView(_ view: MTKView, context: Context) {
-        context.coordinator.scene = scene
-        view.needsDisplay = true
-    }
+    func updateNSView(_ view: MTKView, context: Context) { context.coordinator.follow(driver) }
+    static func dismantleNSView(_ view: MTKView, coordinator: PuppetShowStageCoordinator) { coordinator.follow(nil) }
 }
 #else
 struct PuppetShowStageView: UIViewRepresentable {
     let renderer: PuppetShowRenderer
-    let scene: PuppetShowScene
+    let driver: PuppetShowDriver
     func makeCoordinator() -> PuppetShowStageCoordinator { PuppetShowStageCoordinator(renderer: renderer) }
     func makeUIView(context: Context) -> MTKView { context.coordinator.makeView() }
-    func updateUIView(_ view: MTKView, context: Context) {
-        context.coordinator.scene = scene
-        view.setNeedsDisplay()
-    }
+    func updateUIView(_ view: MTKView, context: Context) { context.coordinator.follow(driver) }
+    static func dismantleUIView(_ view: MTKView, coordinator: PuppetShowStageCoordinator) { coordinator.follow(nil) }
 }
 #endif

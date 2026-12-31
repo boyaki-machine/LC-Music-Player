@@ -22,7 +22,7 @@ public struct TrackTags: Codable, Equatable, Sendable {
         self.disc = Self.number(disc); self.track = Self.number(track)
     }
     static let maximumLength = 200
-    private static func text(_ value: String?) -> String? {
+    static func text(_ value: String?) -> String? {
         guard let value else { return nil }
         let cleaned = String(String.UnicodeScalarView(value.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : $0 }))
             .trimmingCharacters(in: .whitespaces)

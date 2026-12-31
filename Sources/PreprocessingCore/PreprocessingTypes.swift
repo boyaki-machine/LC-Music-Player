@@ -46,7 +46,6 @@ public struct TrackPeak: Equatable, Sendable {
     public let frameCount: Int64
     public let sampleRate: Double
     public let channelCount: UInt32
-    public let analysisVersion = 1
 }
 
 public enum PeakMeasurementState: Equatable, Sendable {

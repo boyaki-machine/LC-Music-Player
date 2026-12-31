@@ -63,7 +63,7 @@ import LibraryCore
         #expect(try #require(groups.first).isAlbum)
         #expect(catalog.groups(matching: "alpha", hiding: [a.id]).map(\.name) == ["Folder"])
         #expect(catalog.groups(matching: "", hiding: [c.id, d.id]).map(\.name) == ["Night"])
-        #expect(catalog.groups(matching: "", hiding: [a.id]).map(\.id) == SourceFolderGroup.groups([a, b, c, d], hiding: [a.id]).map(\.id))
+        #expect(catalog.groups(matching: "", hiding: [a.id]).map(\.id) == SourceFolderGroup.groups([a, b, c, d]).map(\.id))
     }
 
     @MainActor @Test func cacheRebuildsOnlyWhenTheTracksChange() {

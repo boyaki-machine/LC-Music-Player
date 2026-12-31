@@ -169,7 +169,7 @@ struct RefinedScrollStyle: NSViewRepresentable {
                 // Rows have a fixed 44pt height and 2pt spacing. Reveal once per opening,
                 // after native layout, without competing with the user's scrolling.
                 let y = max(0, min(document.frame.height - scroll.contentSize.height,
-                                   CGFloat(index) * 46 + 22 - scroll.contentSize.height / 2))
+                                   CGFloat(index) * PlaylistReorder.pitch + 22 - scroll.contentSize.height / 2))
                 scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
                 scroll.reflectScrolledClipView(scroll.contentView)
                 self.revealed = token
@@ -214,20 +214,14 @@ struct CompactLabelStyle: LabelStyle {
         HStack(spacing: 4) { configuration.icon; configuration.title }.lineLimit(1).fixedSize().frame(maxHeight: .infinity)
     }
 }
-/// Shuffle mode toggle. The pictogram glows softly like an LED while shuffle is on and stays
-/// near-dark while playback follows the playlist order.
 /// Hides or shows the songs already in the playlist on the add screen; lit while they are hidden.
 struct HideAddedToggle: View {
     let isOn: Bool
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            Image(systemName: isOn ? "eye.slash" : "eye").font(.ui(13, weight: .medium))
-                .foregroundStyle(isOn ? ShuffleToggle.litColor : .white.opacity(0.45))
-                .shadow(color: isOn ? ShuffleToggle.litColor.opacity(0.6) : .clear, radius: 4)
-                .frame(width: 32, height: 28).contentShape(Rectangle()).padding(.vertical, -6)
-        }.buttonStyle(.plain).help(localized("追加済みの曲を隠す", "Hide songs already added")).accessibilityLabel(localized("追加済みの曲を隠す", "Hide songs already added"))
-            .accessibilityValue(isOn ? localized("オン", "On") : localized("オフ", "Off")).accessibilityAddTraits(isOn ? .isSelected : [])
+        LEDToggle(symbol: isOn ? "eye.slash" : "eye", label: localized("追加済みの曲を隠す", "Hide songs already added"),
+                  isOn: isOn, unlitOpacity: 0.45, action: action)
+            .accessibilityValue(isOn ? localized("オン", "On") : localized("オフ", "Off"))
     }
 }
 
@@ -237,31 +231,29 @@ struct LEDToggle: View {
     let symbol: String
     let label: String
     let isOn: Bool
+    var unlitOpacity = 0.3
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.ui(13, weight: .medium))
-                .foregroundStyle(isOn ? ShuffleToggle.litColor : .white.opacity(0.3))
+                .foregroundStyle(isOn ? ShuffleToggle.litColor : .white.opacity(unlitOpacity))
                 .shadow(color: isOn ? ShuffleToggle.litColor.opacity(0.6) : .clear, radius: 4)
+                // A 32×28pt hit area that does not make the header row taller.
                 .frame(width: 32, height: 28).contentShape(Rectangle()).padding(.vertical, -6)
         }.buttonStyle(.plain).help(label).accessibilityLabel(label)
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
+/// Shuffle mode toggle. The pictogram glows softly like an LED while shuffle is on and stays
+/// near-dark while playback follows the playlist order.
 struct ShuffleToggle: View {
     static let litColor = Color(red: 0.62, green: 0.91, blue: 0.74)
     let isOn: Bool
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "shuffle").font(.ui(13, weight: .medium))
-                .foregroundStyle(isOn ? Self.litColor : .white.opacity(0.3))
-                .shadow(color: isOn ? Self.litColor.opacity(0.6) : .clear, radius: 4)
-                // A 32×28pt hit area that does not make the header row taller.
-                .frame(width: 32, height: 28).contentShape(Rectangle()).padding(.vertical, -6)
-        }.buttonStyle(.plain).help(localized("ランダム再生", "Shuffle")).accessibilityLabel(localized("ランダム再生", "Shuffle"))
-            .accessibilityValue(isOn ? localized("オン", "On") : localized("オフ", "Off")).accessibilityAddTraits(isOn ? .isSelected : [])
+        LEDToggle(symbol: "shuffle", label: localized("ランダム再生", "Shuffle"), isOn: isOn, action: action)
+            .accessibilityValue(isOn ? localized("オン", "On") : localized("オフ", "Off"))
     }
 }
 

@@ -34,7 +34,36 @@ private func wave(_ samples: [[Float]], rate: Double = 48000) throws -> URL {
     return url
 }
 
+/// 4000 frames of 16-bit mono silence whose header claims `rate`.
+private func rawWave(rate: UInt32) throws -> URL {
+    func little<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+    let audio = Data(count: 8000)
+    var data = Data("RIFF".utf8) + little(UInt32(36 + audio.count)) + Data("WAVEfmt ".utf8) + little(UInt32(16))
+    data += little(UInt16(1)) + little(UInt16(1)) + little(rate) + little(rate &* 2) + little(UInt16(2)) + little(UInt16(16))
+    data += Data("data".utf8) + little(UInt32(audio.count)) + audio
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("lcmp-rate-\(UUID()).wav")
+    try data.write(to: url)
+    return url
+}
+
 @Suite(.serialized) struct PreprocessingTests {
+    /// The header's sample rate is untrusted: a rate no device plays ends the app inside AVFAudio, or
+    /// makes a length no clock can show.
+    @Test(arguments: [0, 1, 999, 1_536_001, 3_000_000])
+    func aFileWithAnImpossibleSampleRateDoesNotOpen(_ rate: UInt32) async throws {
+        let url = try rawWave(rate: rate)
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(throws: (any Error).self) { try AudioDecoderFactory.open(url) }
+    }
+    @Test(arguments: [1_000, 8_000, 768_000, 1_536_000] as [UInt32])
+    func aFileAtTheEdgeOfTheSampleRatesIsPrepared(_ rate: UInt32) async throws {
+        let url = try rawWave(rate: rate)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let prepared = try await AudioPreprocessor.shared.prepare(url, seconds: 0.013, byteLimit: 8192)
+        let decoder = try prepared.takeDecoder()
+        defer { try? decoder.close() }
+        #expect(decoder.processingFormat.sampleRate == Double(rate) && decoder.length == 4000)
+    }
     @Test(arguments: ["tone.wav", "tone.aiff", "tone-aac.m4a", "tone-alac.m4a", "tone.mp3", "tone.flac", "tone-96k-24bit.wav", "tone-96k-24bit.flac"])
     func prefixContinuesWithoutChangingAnyPCM(_ filename: String) async throws {
         let url = fixture(filename), original = try Data(contentsOf: fixture(filename))

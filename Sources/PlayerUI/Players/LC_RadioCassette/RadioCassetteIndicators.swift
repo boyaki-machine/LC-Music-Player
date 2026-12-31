@@ -117,7 +117,7 @@ struct RadioCassetteFormat: Equatable, Sendable {
         var file: AudioFileID?
         guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &file) == noErr, let file else { return nil }
         defer { AudioFileClose(file) }
-        func property<T>(_ id: AudioFilePropertyID, _ initial: T) -> T? {
+        func property<T: BitwiseCopyable>(_ id: AudioFilePropertyID, _ initial: T) -> T? {
             var value = initial, size = UInt32(MemoryLayout<T>.size)
             return AudioFileGetProperty(file, id, &size, &value) == noErr ? value : nil
         }

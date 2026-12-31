@@ -54,7 +54,8 @@ Sources/
 ├── VisualizationKit/
 │   └── Shared/
 │       ├── SpectrumSample.swift       UIに依存しない表示用レベル・時刻の値型
-│       └── VisualizationClock.swift   共通のhost clock・activity
+│       ├── VisualizationClock.swift   共通のhost clock・activity
+│       └── FrameTicker.swift          約30fpsの表示の時計・driverの更新を直接追って描き直す部品
 ├── ControlSurfaces/                   iPhoneのホーム画面のウィジェットの記号・配置・共有の状態と言語
 ├── Localization/                      表示の言語の判定・選択の保存・日本語と英語の文字の選び分け（依存なし）
 ├── PreprocessingCore/                 先頭PCMの準備・LUFS/ピークの測定・共通のデコーダと形式変換
@@ -66,7 +67,7 @@ Sources/
 ├── AnalysisTransport/                 音声側の固定容量のPCM受け渡し
 └── CSQLite/                           システムSQLiteへのリンク
 
-Tests/PlayerUITests/
+Tests/PlayerUITests/                   主なもの
 ├── Acknowledgements/
 │   └── AcknowledgementsTests.swift
 ├── AlwaysOnDisplayTests.swift
@@ -81,6 +82,8 @@ Tests/PlayerUITests/
     │   ├── VisualizationIntegrationTests.swift
     │   └── Visualization/
     │       ├── PresentationTests.swift
+    │       ├── LCMPDefaultGEQMetalTests.swift
+    │       ├── FrameTickerTests.swift
     │       └── VisualizationPerformanceTests.swift
     ├── Micrigaike_Kojoes/
     │   └── ErmineChorusTests.swift
@@ -125,7 +128,7 @@ flowchart LR
     UI -. AnalysisFrameと再生状態 .-> Rendering[各Player UI内のVisualization]
 ```
 
-実線は利用・依存、破線はデータの流れを示す。`PlayerUI`が`AnalysisCore`の解析結果を受け取り、専用フォルダ内の可視化へ渡す。`VisualizationKit`は共通の値型と時計だけを提供し、他のアプリ固有のモジュールへ依存しない。
+実線は利用・依存、破線はデータの流れを示す。`PlayerUI`が`AnalysisCore`の解析結果を受け取り、専用フォルダ内の可視化へ渡す。`VisualizationKit`は共通の値型と時計、driverの更新を追う部品だけを提供し、他のアプリ固有のモジュールへ依存しない。
 
 | 境界 | 公開I/F | 呼出側の担当 |
 | --- | --- | --- |
@@ -211,7 +214,7 @@ playback.configureAnalysis(configuration)
 | 終了 | 非表示の処理に加え、再生・ライブラリの終了処理を実行する |
 
 - 非表示になった`NSHostingView`の`onChange`や`onDisappear`だけに終了を任せない。`PlayerPresentation.visualizationVisible`は、非表示の指定時にdriverを直接停止する。
-- 描画には1つの取消できる時計を使い、セルごとのTaskやTimerを作らない。非表示・解放の後に、Taskがdriverを保持し続けないようにする。
+- 描画には1つの取消できる時計（`FrameTicker`）を使い、セルごとのTaskやTimerを作らない。非表示・解放の後に、Taskがdriverを保持し続けないようにする。
 - 可視化のViewは`.allowsHitTesting(false)`とし、Player UI側のドラッグ移動・シーク等の入力面を妨げない。独自の入力操作を持つ新しい可視化は、どの領域で入力を受けるかをPlayer UI側と合わせる。
 - 支援技術には表示名と待機状態を公開し、毎フレームのレベルを読み上げない。動きを減らす設定では残光を省略する。
 
@@ -268,7 +271,7 @@ PlayerUI/Players/
 操作部を共通にしたまま、アニメーション領域の表示だけを切り替える場合の手順である。オコジョ合唱団・教育番組・Last Century ラジカセはこの手順で追加した。
 
 1. `PlayerUI/Players/<デザインID>/`を作り、描画・状態・driver・View・サムネイルの描画を置く。型名にはデザイン固有の接頭辞を付ける。
-2. driverは`PlayerVisualizationDriver`（`synchronize(activity:visible:)`、`receive(_:)`、`reset()`）に準拠させ、「寿命の管理と画面への組み込み」の表と同じく、表示中かつ再生中だけ時計を動かす。
+2. driverは`PlayerVisualizationDriver`（`synchronize(activity:visible:)`、`receive(_:)`、`reset()`）に準拠させ、「寿命の管理と画面への組み込み」の表と同じく、表示中かつ再生中だけ時計（`FrameTicker`）を動かす。`MTKView`のように自分で描くViewは、`FrameFollower`でdriverを直接追い、フレームごとにSwiftUIを更新しない。
 3. `VisualizationDesign`にケース・表示名・説明（カードの2行目）を足し、`VisualizationThumbnail`からデザインのフォルダにあるサムネイルの描画を呼ぶ。`PlayerPresentation`のdriverの所有と`driver(for:)`、`PlaybackVisualization`のViewの切り替えに加える。表示タブのカードは`allCases`から自動で並ぶ。
 4. 解析は`VisualizationDesign.configuration`を共有する。切り替えで解析の購読をやり直さないためである。別の帯域数が必要になったら、デザインごとの設定を`PlaybackVisualization`から渡すように変える。
 5. 寿命・描画・切り替えのテストを`Tests/PlayerUITests/Players/<デザインID>/`に置く。

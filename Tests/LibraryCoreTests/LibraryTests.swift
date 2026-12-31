@@ -379,6 +379,12 @@ struct Fixture {
         restored.togglePlayPause()
         #expect(restored.playback.state == .playing && restored.playback.selectedURL == replacement)
     }
+    @Test func m3u8TitlesAreCleanedLikeTags() throws {
+        let playlist = URL(fileURLWithPath: "/Music/list.m3u8")
+        let text = "#EXTINF:1, 凪\u{1B}[31m\u{0} \na.mp3\n#EXTINF:1,\u{7}\nb.mp3\n#EXTINF:1,\(String(repeating: "長", count: 5000))\nc.mp3\n"
+        let titles = try M3U8.decode(Data(text.utf8), relativeTo: playlist).map(\.title)
+        #expect(titles == ["凪 [31m", nil, String(repeating: "長", count: TrackTags.maximumLength)])
+    }
     @Test func m3u8UnicodeRelativeDuplicatesMissingAndHostileLists() async throws {
         let f = try Fixture(); defer { f.cleanup() }
         let song = try f.file("音楽/凪.wav"), playlist = f.root.appendingPathComponent("list.m3u8")

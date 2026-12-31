@@ -565,6 +565,22 @@ func vocalMap(register: VocalMap.Register, median: UInt8, note: UInt8? = nil, ph
         #expect(driver.timeOfDay == paused && driver.scene.poses == PuppetMember.all.map { PuppetDirector(member: $0).pose(now: driver.stageTime) })
     }
 
+    /// The stage takes each scene from the driver itself, without an update of the SwiftUI view around it.
+    @Test func theStageFollowsTheDriverUntilItIsLetGo() async throws {
+        guard let renderer = PuppetShowLoader.shared.loadNow() else { return }   // no Metal here
+        let coordinator = PuppetShowStageCoordinator(renderer: renderer), driver = PuppetShowDriver()
+        coordinator.follow(driver)
+        #expect(coordinator.scene == driver.scene)
+        driver.synchronize(activity: .playing, visible: true)
+        defer { driver.synchronize(activity: .inactive, visible: false) }
+        let first = coordinator.scene.time
+        try await waitUntil { coordinator.scene.time > first + 0.1 }
+        coordinator.follow(nil)
+        let left = coordinator.scene.time
+        try await waitUntil { driver.scene.time > left + 0.1 }
+        #expect(coordinator.scene.time == left)
+    }
+
     @Test func stopsWhenHiddenOrStoppedAndSettlesAfterAPause() async throws {
         var driver: PuppetShowDriver? = PuppetShowDriver()
         weak let weakDriver = driver

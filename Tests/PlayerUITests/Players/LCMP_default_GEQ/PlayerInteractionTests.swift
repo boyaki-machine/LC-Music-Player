@@ -5,6 +5,10 @@ import Testing
 @testable import PlayerUI
 
 @Suite(.serialized) @MainActor struct PlayerInteractionTests {
+    @Test func timesNoClockCanShowAreDashes() {
+        #expect(timeText(0) == "0:00" && timeText(61.9) == "1:01" && timeText(360_000) == "6000:00")
+        for seconds in [2e304, 1e19, .infinity, .nan, -1] { #expect(timeText(seconds) == "--:--") }
+    }
     @Test func volumeCurveHasContinuousJoinAndRoundTripsExistingGain() {
         #expect(VolumeCurve.gain(at: 0) == 0)
         #expect(abs(VolumeCurve.gain(at: 0.1) - 0.036) < 1e-12)

@@ -21,7 +21,6 @@ extension ErmineBeatTracker: PuppetBeatSource {}
 /// The time of day advances only while playing and is kept when stopped.
 @Observable @MainActor
 public final class PuppetShowDriver: PlayerVisualizationDriver {
-    static let frameInterval = Duration.milliseconds(33)
     static let settleSeconds = 1.5
     static let dataTimeout = 0.25
     static let maxPending = 64
@@ -68,13 +67,11 @@ public final class PuppetShowDriver: PlayerVisualizationDriver {
     @ObservationIgnored private(set) var calendar = PuppetSkyCalendar()
     @ObservationIgnored var draw: () -> Double = { Double.random(in: 0..<1) }
     @ObservationIgnored var date: () -> Date = Date.init
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var tickerID = UUID()
-    public var isRunning: Bool { ticker != nil }
+    @ObservationIgnored private let ticker = FrameTicker()
+    public var isRunning: Bool { ticker.isRunning }
     var pendingCount: Int { pending.count }
 
     public init() { scene.moonAge = PuppetBackdrop.moonAge(at: Date()) }
-    deinit { ticker?.cancel() }
 
     private static func makeDirectors() -> [PuppetDirector] { PuppetMember.all.map { PuppetDirector(member: $0) } }
 
@@ -118,9 +115,7 @@ public final class PuppetShowDriver: PlayerVisualizationDriver {
         let dt = lastProduced.map { min(0.5, max(0, produced - $0)) } ?? 0
         lastSequence = frame.sequence; lastProduced = produced
         let now = VisualizationClock.now()
-        // Wait for the estimated presentation time, as the other designs do; invalid times show at once.
-        var at = frame.timing.estimatedPresentationHostTime ?? now
-        if !at.isFinite || at > now + 2 || at < now - 2 { at = now }
+        let at = frame.showTime(now: now)
         pending.append((at, registers.levels(registerDB: db, dt: dt)))
         beats.feed(registerDB: db, at: at)
         if let track = frame.trackSeconds { trackClock = (at, track) }
@@ -187,7 +182,7 @@ public final class PuppetShowDriver: PlayerVisualizationDriver {
         // The vocal at the same moment, when the map has one.
         let position = playing && !waiting ? trackPosition(at: due) : nil
         vocal = nil
-        if let casting, let position, let vocals = trackMap?.vocals { vocal = vocals.puppetVocal(at: position) }
+        if casting != nil, let position, let vocals = trackMap?.vocals { vocal = vocals.puppetVocal(at: position) }
         for i in directors.indices {
             // Everyone shouts together through a sight in the sky.
             if let left = event?.shoutLeft {
@@ -213,7 +208,7 @@ public final class PuppetShowDriver: PlayerVisualizationDriver {
 
     /// Stops the clock and drops the playback's data. With `rest`, the puppets also return to rest.
     private func stop(rest: Bool) {
-        tickerID = UUID(); ticker?.cancel(); ticker = nil
+        ticker.stop()
         pending.removeAll(); registers.reset(); generation = nil; lastSequence = nil; lastProduced = nil; settlingSince = nil
         levels = Array(repeating: 0, count: levels.count)
         beats.reset(); trackClock = nil
@@ -240,26 +235,15 @@ public final class PuppetShowDriver: PlayerVisualizationDriver {
     }
 
     private func updateTicker() {
-        guard needsClock else { tickerID = UUID(); ticker?.cancel(); ticker = nil; return }
-        guard ticker == nil else { return }
-        let id = UUID(); tickerID = id
-        ticker = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: Self.frameInterval) } catch { return }
-                guard self?.tick(id: id) == true else { return }
-            }
-        }
+        guard needsClock else { ticker.stop(); return }
+        ticker.start { [weak self] in self?.tick() ?? false }
     }
 
-    private func tick(id: UUID) -> Bool {
-        guard tickerID == id else { return false }
+    private func tick() -> Bool {
         step(now: VisualizationClock.now())
-        if !needsClock {
-            ticker = nil
-            // After a sight while stopped, the puppets have settled; leave them at rest.
-            if activity == .inactive { settlingSince = nil; rest() }
-            return false
-        }
-        return true
+        if needsClock { return true }
+        // After a sight while stopped, the puppets have settled; leave them at rest.
+        if activity == .inactive { settlingSince = nil; rest() }
+        return false
     }
 }

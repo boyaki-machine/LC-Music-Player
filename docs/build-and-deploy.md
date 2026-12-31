@@ -329,6 +329,7 @@ iPhone版は`iOS/LCMPiOS.xcodeproj`でビルドします。macOS版と同じSwif
   ```
 - バージョンはmacOS版と同じく、ビルドの最後の段（`scripts/ios_resources.py`）がGitの履歴から決めてInfo.plistへ書き込みます。同じ段で、LCMPのLICENSE/NOTICEと依存の索引（空）をアプリへ入れます。ウィジェット拡張には同じバージョンだけを書き込みます（`--version-only`）。
 - アイコンは`scripts/render-app-icon.swift --ios`で、macOS版と同じ図形から角の丸みと余白のない1024pxの画像を描きます。
+
 ### App Storeへの提出
 
 iPhone版は、個人のApple Developer Programのチームで、無料のアプリとしてApp Storeに提出します。

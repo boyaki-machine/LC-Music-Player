@@ -8,7 +8,6 @@ import VisualizationKit
 /// settles to the idle pose after a pause, and stops at once when stopped or hidden.
 @Observable @MainActor
 public final class ErmineChorusDriver: PlayerVisualizationDriver {
-    static let frameInterval = Duration.milliseconds(33)
     /// After a pause the ermines close their mouths and settle before the clock stops.
     static let settleSeconds = 1.2
     static let dataTimeout = 0.25
@@ -38,13 +37,11 @@ public final class ErmineChorusDriver: PlayerVisualizationDriver {
     @ObservationIgnored private var lastData = 0.0
     @ObservationIgnored private var lastStep: Double?
     @ObservationIgnored private var pausedAt: Double?
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var tickerID = UUID()
-    public var isRunning: Bool { ticker != nil }
+    @ObservationIgnored private let ticker = FrameTicker()
+    public var isRunning: Bool { ticker.isRunning }
     var pendingCount: Int { pending.count }
 
     public init() {}
-    deinit { ticker?.cancel() }
 
     private static func makeDirectors() -> [ErmineDirector] {
         ErmineCast.members.enumerated().map { ErmineDirector(member: $1, seed: 51 + UInt64($0) * 17) }
@@ -83,9 +80,7 @@ public final class ErmineChorusDriver: PlayerVisualizationDriver {
               let registers = ErmineBandLevels.registerDB(bandDBFS: frame.bandDBFS, edgesHz: frame.bandEdgesHz) else { return }
         lastSequence = frame.sequence; lastProduced = produced
         let now = VisualizationClock.now()
-        // Wait for the estimated presentation time, as the LED design does; invalid times show at once.
-        var at = frame.timing.estimatedPresentationHostTime ?? now
-        if !at.isFinite || at > now + 2 || at < now - 2 { at = now }
+        let at = frame.showTime(now: now)
         pending.append((at, next))
         beats.feed(registerDB: registers, at: at)
         if pending.count > Self.maxPending { pending.removeFirst(pending.count - Self.maxPending) }
@@ -122,7 +117,7 @@ public final class ErmineChorusDriver: PlayerVisualizationDriver {
     }
 
     private func stop() {
-        tickerID = UUID(); ticker?.cancel(); ticker = nil
+        ticker.stop()
         pending.removeAll(); bands.reset(); generation = nil; lastSequence = nil; lastProduced = nil; pausedAt = nil
         levels = Array(repeating: 0, count: levels.count)
         directors = Self.makeDirectors().map { var d = $0; d.reduceMotion = reduceMotion; return d }
@@ -140,21 +135,12 @@ public final class ErmineChorusDriver: PlayerVisualizationDriver {
     }
 
     private func updateTicker() {
-        guard needsClock else { tickerID = UUID(); ticker?.cancel(); ticker = nil; return }
-        guard ticker == nil else { return }
-        let id = UUID(); tickerID = id
-        ticker = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: Self.frameInterval) } catch { return }
-                guard self?.tick(id: id) == true else { return }
-            }
-        }
+        guard needsClock else { ticker.stop(); return }
+        ticker.start { [weak self] in self?.tick() ?? false }
     }
 
-    private func tick(id: UUID) -> Bool {
-        guard tickerID == id else { return false }
+    private func tick() -> Bool {
         step(now: VisualizationClock.now())
-        if !needsClock { ticker = nil; return false }
-        return true
+        return needsClock
     }
 }
