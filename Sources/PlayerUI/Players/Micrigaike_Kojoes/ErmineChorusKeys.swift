@@ -236,7 +236,7 @@ struct ErmineArms: Sendable, Equatable {
 /// Eases the arms from one held pose to the next, separately from the body keys.
 struct ErmineArmTween: Sendable {
     static let duration = 0.25
-    private var fromWeight = 0.0, from: ErmineArmPose.Shape?, to: ErmineArmPose.Shape?, target = ErmineArms(), start = 0.0
+    private var from: ErmineArmPose.Shape?, to: ErmineArmPose.Shape?, target = ErmineArms(), start = 0.0
 
     /// Lays the arm pose over a body pose that takes one; other keys keep their own legs.
     mutating func apply(_ arms: ErmineArms, to key: ErmineKeyName, pose: ErmineKey, at now: Double) -> ErmineKey {

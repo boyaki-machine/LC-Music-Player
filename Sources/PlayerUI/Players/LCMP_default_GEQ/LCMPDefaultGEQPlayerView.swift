@@ -268,8 +268,7 @@ private struct LEDButton: View {
 }
 
 func timeText(_ seconds: Double) -> String {
-    guard seconds.isFinite, seconds >= 0 else { return "--:--" }
-    let value = Int(seconds)
+    guard seconds >= 0, let value = Int(exactly: seconds.rounded(.down)) else { return "--:--" }
     return String(format: "%d:%02d", value / 60, value % 60)
 }
 

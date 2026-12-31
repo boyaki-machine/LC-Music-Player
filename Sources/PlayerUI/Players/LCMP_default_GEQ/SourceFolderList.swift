@@ -91,15 +91,6 @@ struct SourceFolderGroup: Identifiable {
             return x < y
         }.map(\.element)
     }
-    /// Groups every track first and then leaves out the hidden ones, so hiding tracks never moves
-    /// the rest into another group. A group with no visible track is left out.
-    static func groups(_ tracks: [LibraryTrack], hiding hidden: Set<UUID>) -> [Self] {
-        guard !hidden.isEmpty else { return groups(tracks) }
-        return groups(tracks).compactMap { group in
-            let visible = group.tracks.filter { !hidden.contains($0.id) }
-            return visible.isEmpty ? nil : Self(kind: group.kind, tracks: visible, showsArtist: group.showsArtist)
-        }
-    }
 }
 
 struct SourceFolderList: View {

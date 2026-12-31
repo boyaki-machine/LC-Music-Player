@@ -2,6 +2,7 @@ import CoreGraphics
 import Metal
 import MetalKit
 import SwiftUI
+import VisualizationKit
 import simd
 
 /// What one picture of the LED shows.
@@ -320,9 +321,10 @@ final class LCMPDefaultGEQStageCoordinator: NSObject, MTKViewDelegate {
     var frame = LCMPDefaultGEQFrame()
     weak var view: MTKView?
     private var glow: LCMPDefaultGEQGlow?
-    private var driver: VisualizationDriver?
-    /// Changes when the followed driver changes, so a pending observation of the old one is dropped.
-    private var observation = 0
+    private lazy var follower = FrameFollower<VisualizationDriver>(read: { [unowned self] driver in
+        frame.snapshot = driver.snapshot
+        frame.now = driver.drawTime
+    }, redraw: { [unowned self] in redraw() })
     init(metal: LCMPDefaultGEQMetal) { self.metal = metal }
 
     func makeView() -> MTKView {
@@ -343,32 +345,13 @@ final class LCMPDefaultGEQStageCoordinator: NSObject, MTKViewDelegate {
     func follow(_ driver: VisualizationDriver?, reduceMotion: Bool, axisLabelSize: CGFloat) {
         let settings = frame.reduceMotion != reduceMotion || frame.axisLabelSize != axisLabelSize
         frame.reduceMotion = reduceMotion; frame.axisLabelSize = axisLabelSize
-        if driver !== self.driver {
-            self.driver = driver
-            observation &+= 1
-            observe(observation)
-        } else if settings {
-            redraw()
-        }
+        if !follower.follow(driver), settings { redraw() }
     }
 
     /// Shows one frame, as a view that is not following a driver does.
     func show(_ frame: LCMPDefaultGEQFrame) {
         guard frame != self.frame else { return }
         self.frame = frame
-        redraw()
-    }
-
-    private func observe(_ id: Int) {
-        guard id == observation, let driver else { return }
-        withObservationTracking {
-            frame.snapshot = driver.snapshot
-            frame.now = driver.drawTime
-        } onChange: { [weak self] in
-            // Called before the new value is stored, and the driver sets the time and the cells
-            // together: read both on the main actor's next turn.
-            Task { @MainActor [weak self] in self?.observe(id) }
-        }
         redraw()
     }
 

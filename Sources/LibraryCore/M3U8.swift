@@ -31,7 +31,8 @@ public enum M3U8 {
             if line.isEmpty { continue }
             if line.uppercased().hasPrefix("#EXT-X-") { throw LibraryFailure.invalidPlaylist(localized("HLS配信リストは対象外です。", "HLS streaming playlists are not supported.")) }
             if line.hasPrefix("#EXTINF:") {
-                title = line.firstIndex(of: ",").map { String(line[line.index(after: $0)...]) }; continue
+                // Untrusted text, like a file's tags.
+                title = TrackTags.text(line.firstIndex(of: ",").map { String(line[line.index(after: $0)...]) }); continue
             }
             if line.hasPrefix("#") { continue }
             let url: URL

@@ -52,3 +52,12 @@ extension PlayerVisualizationDriver {
 }
 
 extension VisualizationDriver: PlayerVisualizationDriver {}
+
+extension AnalysisFrame {
+    /// The host time to show this frame at: when its sound is estimated to be heard, or `now` where
+    /// that time is unknown or cannot be right.
+    func showTime(now: Double) -> Double {
+        guard let at = timing.estimatedPresentationHostTime, at.isFinite, abs(at - now) <= 2 else { return now }
+        return at
+    }
+}

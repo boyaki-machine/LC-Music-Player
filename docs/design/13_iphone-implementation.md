@@ -114,6 +114,9 @@
 
 - ボタンのApp Intentsは`AudioPlaybackIntent`に準拠させ、アプリと拡張の両方でコンパイルする。iOSはこれらをアプリのプロセスで実行し、アプリが終了していればバックグラウンドで起動する。アプリは起動時に受け口（`TransportIntentHandler`）を登録し、メイン画面の同じボタンと同じLibraryControllerの操作を呼ぶ。
 - メニュー（☰）は`lcmp://extension`へのリンクとし、アプリを開いて拡張画面を表示する。
+- ウィジェットのタイムラインは状態が変わるまで更新しない（`.never`）。App Groupがあるときだけ、`ControlSurfaceController`が状態を共有のUserDefaultsへ書いてウィジェットを再読み込みする。再生の状態の`ready`（曲の選択・切り替えの途中）は表示を変えず、停止は0.6秒続いたときだけ反映する。曲の自然な終わりから次の曲へ移る間に光が消えないようにし、再読み込みの回数も抑えるためである。App Groupがないときはウィジェットは状態を知らず、切り替えの記号を出す。
+- ライブアクティビティ（ActivityKit）は使わない。iOSの仕様でロック画面への表示が必ず伴い、システムの「再生中」と二重になるためである。Dynamic Islandには、音声を再生しているアプリとしてシステムの「再生中」が出る。
+- App Groupは、ビルド設定`LCMP_APP_GROUP_ENABLED`が`YES`のときだけ権利（`iOS/AppGroup.entitlements`）を付ける。既定は`NO`で、App Groupを使えない無料の個人チームでもそのまま署名できる。グループ名は`group.$(LCMP_BUNDLE_ID)`で、アプリと拡張のInfo.plistの`LCMPAppGroup`に入れる。
 
 ### URLスキーム
 
@@ -130,9 +133,6 @@
 - URLに含まれる値をファイルのパス・検索語・音源の識別子として使わない。パラメータを取らない。
 - 何度開かれても結果が同じで、利用者の情報（曲名・パス・状態）をアプリの外へ返さない。
 - `AppLinkTests`の一覧の検査を更新し、未知の値で何も起きないことを引き続き確かめる。
-- ウィジェットのタイムラインは状態が変わるまで更新しない（`.never`）。App Groupがあるときだけ、`ControlSurfaceController`が状態を共有のUserDefaultsへ書いてウィジェットを再読み込みする。再生の状態の`ready`（曲の選択・切り替えの途中）は表示を変えず、停止は0.6秒続いたときだけ反映する。曲の自然な終わりから次の曲へ移る間に光が消えないようにし、再読み込みの回数も抑えるためである。App Groupがないときはウィジェットは状態を知らず、切り替えの記号を出す。
-- ライブアクティビティ（ActivityKit）は使わない。iOSの仕様でロック画面への表示が必ず伴い、システムの「再生中」と二重になるためである。Dynamic Islandには、音声を再生しているアプリとしてシステムの「再生中」が出る。
-- App Groupは、ビルド設定`LCMP_APP_GROUP_ENABLED`が`YES`のときだけ権利（`iOS/AppGroup.entitlements`）を付ける。既定は`NO`で、App Groupを使えない無料の個人チームでもそのまま署名できる。グループ名は`group.$(LCMP_BUNDLE_ID)`で、アプリと拡張のInfo.plistの`LCMPAppGroup`に入れる。
 
 ### 書類の選択
 

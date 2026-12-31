@@ -736,14 +736,7 @@ import Localization
         do {
             let urls = try await Task.detached(priority: .userInitiated) { try AudioDiscovery.files(in: selections) }.value
             let folderRoots = selections.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
-            var next = document
-            let ids = try await stage(urls.map { M3U8Item(url: $0) }, in: &next, allowMissing: false, folderRoots: folderRoots)
-            if let playlistID {
-                guard let i = next.playlists.firstIndex(where: { $0.id == playlistID }) else { throw LibraryFailure.invalidDocument }
-                next.playlists[i].entries += ids.map { PlaylistEntry(trackID: $0) }
-            }
-            let skipped = error
-            if commit(next) { error = skipped; message = localized("\(ids.count)曲を登録しました。", "Added \(songCount(ids.count)).") }
+            try await register(urls.map { M3U8Item(url: $0) }, into: playlistID, folderRoots: folderRoots)
         } catch { self.error = error.localizedDescription }
     }
     /// Registers songs of the Music library. Each item's URL is the song's asset URL and its title the song title.
@@ -752,16 +745,18 @@ import Localization
         defer { finishImport() }
         await retirePlaylistWorkForImport()
         guard editsEnabled, !shuttingDown else { return }
-        do {
-            var next = document
-            let ids = try await stage(items, in: &next, allowMissing: false)
-            if let playlistID {
-                guard let i = next.playlists.firstIndex(where: { $0.id == playlistID }) else { throw LibraryFailure.invalidDocument }
-                next.playlists[i].entries += ids.map { PlaylistEntry(trackID: $0) }
-            }
-            let skipped = error
-            if commit(next) { error = skipped; message = localized("\(ids.count)曲を登録しました。", "Added \(songCount(ids.count)).") }
-        } catch { self.error = error.localizedDescription }
+        do { try await register(items, into: playlistID) } catch { self.error = error.localizedDescription }
+    }
+    /// Adds the items to the library, and to the playlist when one is given, in one edit.
+    private func register(_ items: [M3U8Item], into playlistID: UUID?, folderRoots: [URL] = []) async throws {
+        var next = document
+        let ids = try await stage(items, in: &next, allowMissing: false, folderRoots: folderRoots)
+        if let playlistID {
+            guard let i = next.playlists.firstIndex(where: { $0.id == playlistID }) else { throw LibraryFailure.invalidDocument }
+            next.playlists[i].entries += ids.map { PlaylistEntry(trackID: $0) }
+        }
+        let skipped = error
+        if commit(next) { error = skipped; message = localized("\(ids.count)曲を登録しました。", "Added \(songCount(ids.count)).") }
     }
     /// Adds the items to `next` and returns their track IDs, reusing a track already in the library
     /// for the same file. Locating the library's tracks, following symbolic links and creating the
@@ -929,8 +924,7 @@ extension LibraryController {
         normalizesVolume = enabled; preferences.set(enabled, forKey: "normalizeVolume")
         playback.requireNormalization(enabled); normalizationNeedsPreparation = true
         levelMeasurement = enabled ? .pending : .disabled
-        // A chosen track on its way is prepared again with the new settings; otherwise the playing one takes them.
-        if let choice { prepareAgain(choice, autoPlay: choice.autoPlay, cause: "settings") } else { playOnWithNewSettings() }
+        prepareForNewSettings(choice)
     }
     /// The playing track takes the new strength at once; the level measurement is of the
     /// unprocessed audio and stays valid.
@@ -949,7 +943,10 @@ extension LibraryController {
         preferences.set(target, forKey: "normalizationTargetLUFS")
         playback.requireNormalization(normalizesVolume); normalizationNeedsPreparation = true
         levelMeasurement = normalizesVolume ? previous.map { .complete($0) } ?? .pending : .disabled
-        // A chosen track on its way is prepared again with the new settings; otherwise the playing one takes them.
+        prepareForNewSettings(choice)
+    }
+    /// A chosen track on its way is prepared again with the new settings; otherwise the playing one takes them.
+    private func prepareForNewSettings(_ choice: SelectionIntent?) {
         if let choice { prepareAgain(choice, autoPlay: choice.autoPlay, cause: "settings") } else { playOnWithNewSettings() }
     }
     /// A playing track plays on as before while its start for the new settings is prepared (and

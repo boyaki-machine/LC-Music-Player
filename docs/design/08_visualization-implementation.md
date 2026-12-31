@@ -21,7 +21,7 @@
 
 ## 3. 方式
 
-表示固有の可視化は`PlayerUI/Players/LCMP_default_GEQ/Visualization/`へまとめ、画面と同じPlayer UIの一部として扱う。`AnalysisCore`の`AnalysisFrame`を、表示用の`SpectrumSample`へ変換する。`VisualizationKit/Shared/`は、UIに依存しない値型・時計・activityだけを提供する。
+表示固有の可視化は`PlayerUI/Players/LCMP_default_GEQ/Visualization/`へまとめ、画面と同じPlayer UIの一部として扱う。`AnalysisCore`の`AnalysisFrame`を、表示用の`SpectrumSample`へ変換する。`VisualizationKit/Shared/`は、UIに依存しない値型・時計・activityと、driverの更新を追う部品だけを提供する。
 
 | 要素 | 担当 |
 | --- | --- |
@@ -31,11 +31,11 @@
 | `VisualizationDriver` | MainActorでの受信と表示の更新、取消できる共通の時計 |
 | `PlaybackVisualization` | 再生状態・解析結果・表示可否を表示側へ渡すアダプター |
 | `PlayerPresentation.visualizationDriver` | メイン表示の状態の所有。非表示時に描画の時計を直接終了する |
-| `VisualizationKit/Shared/` | 表示用データの値型、host clock、activity |
+| `VisualizationKit/Shared/` | 表示用データの値型、host clock、activity、表示の時計（`FrameTicker`）、driverの更新を追う部品（`FrameFollower`） |
 
 - 現在のIDと表示名は、`LCMPDefaultGEQ.id`・`LCMPDefaultGEQ.name`が返す`LCMP_default_GEQ`である。
 - 追加のPlayer UIは、画面・可視化を一式で`PlayerUI/Players/<ID>/`へまとめ、メインの`PlayerView`とアプリ側の接続を合わせる。外部のコードを実行時に読み込む仕組みは設けない。
-- 拡張画面の表示タブには現在の表示内容を示し、候補が1つだけの選択UIは置かない。
+- 拡張画面の表示タブで、ほかのデザインと切り替える（[コンパクト画面](09_compact-ui-implementation.md#メイン画面)）。
 
 ## 4. 実装
 
@@ -71,10 +71,10 @@
 - 周辺光は毎フレームぼかさない。点灯は列の下から連続するので、1列の光は点灯数（1〜24）だけで決まる。半径ごとに24通りの列の光と、色ごとの残光の光を、`LCMPDefaultGEQRenderer`と同じぼかしの描画（`drawLitGlow`・`drawAfterglowGlow`）で一度だけ画像にし、毎フレームは位置と不透明度を変えて重ねる。画像は表示の大きさ・倍率・目盛りの文字の大きさが変わったときに作り直す（2倍で約7〜11ms）。
 - 光の画像の解像度は、4ptの光と残光は最大2倍、9ptの光は1倍とする。ぼかしが広いほど細部がないため、倍率を下げても外観は変わらず、メモリが減る（360×144pt・2倍で約4MB）。
 - 重ねる順は`Canvas`と同じく、消灯セル、4ptの光、9ptの光、残光の光、点灯セルと残光のセルとする。合成は事前乗算のsource-overで、Core Graphicsと同じく保存された値（sRGB）のまま行う。
-- 新しいフレームはSwiftUIを通さずに描く。`MTKView`の描画部（`LCMPDefaultGEQStageCoordinator`）がdriverの`snapshot`と`drawTime`をObservationで直接見張り、変わったら自分の層だけを描き直す。`LCMPDefaultGEQView`の本体は毎フレームの値を読まないので、フレームごとにSwiftUIのビューの更新や、SwiftUI自身の層の描き直しが起きない。SwiftUIを通していたときは、描画の方式をMetalにしてもこの更新が負荷の大半を占めた（実際の再生での測定で、`Canvas`約58mW、Metalのみ約48mW、SwiftUIを通さない形で約28mW、解析だけなら約6mW）。
+- 新しいフレームはSwiftUIを通さずに描く。`MTKView`の描画部（`LCMPDefaultGEQStageCoordinator`）が、共通の部品`FrameFollower`でdriverの`snapshot`と`drawTime`をObservationから直接見張り、変わったら自分の層だけを描き直す。`LCMPDefaultGEQView`の本体は毎フレームの値を読まないので、フレームごとにSwiftUIのビューの更新や、SwiftUI自身の層の描き直しが起きない。SwiftUIを通していたときは、描画の方式をMetalにしてもこの更新が負荷の大半を占めた（実際の再生での測定で、`Canvas`約58mW、Metalのみ約48mW、SwiftUIを通さない形で約28mW、解析だけなら約6mW）。
 - 描くタイミングはdriverが値を更新したときで、SwiftUIを通していたときと同じである。Observationの通知は値を書き込む前に届き、driverは時刻とセルを続けて書き込むため、両方をMainActorの次の順番で読む。
 - 支援技術への値（「解析データ待ち」）は、driverの`waitingForData`（`snapshot.waitingForData`が変わったときだけ書き込む）から作る。「動きを減らす」と目盛りの文字の大きさはSwiftUIから描画部へ渡す。
-- 表示を片付けると（`dismantleNSView`/`dismantleUIView`）、描画部はdriverの見張りをやめる。見張りの登録ごとに番号を持ち、片付けた後に届く古い通知は無視する。
+- 表示を片付けると（`dismantleNSView`/`dismantleUIView`）、描画部はdriverの見張りをやめる。`FrameFollower`は見張る相手が変わるたびに番号を進め、片付けた後に届く古い通知を無視する。
 - 目盛りの文字は、Metalの上に重ねた別のビュー（`LCMPDefaultGEQLabels`）の`Canvas`で描く。入力（文字の大きさ）が変わらないので、再生中に描き直されない。
 - Metalが使えない環境では、従来の`Canvas`の描画（`LCMPDefaultGEQRenderer`）で同じ絵を描く。`Canvas`の描画は、Metalの外観を確かめる基準としても残す。
 - 表示名と解析データの待機を支援技術へ公開するが、毎フレームのレベルは読み上げない。
@@ -104,7 +104,7 @@
 | アプリの終了 | 非表示の処理に加え、ライブラリ・再生の終了処理を実行する |
 
 - 非表示時は`PlayerPresentation`からdriverを直接停止する。非表示になったNSHostingViewの再評価やonDisappearだけに依存しない。
-- Taskはdriverを弱参照し、取消IDで旧時計が新しい時計へ干渉するのを防ぐ。セルごとのTaskやタイマーは作らない。
+- 時計は、各デザインのdriverが持つ共通の部品`FrameTicker`である。処理はdriverを弱参照し、止めた時計は次の処理を行わず、新しい時計へ干渉しない。セルごとのTaskやタイマーは作らない。
 
 ## 5. 検証
 

@@ -134,7 +134,7 @@ uv run --with pillow --with numpy python -I scripts/make-puppet-parts.py
 - 一時停止では待ちを捨て、パペットが落ち着くまで（最長1.5秒）時計を動かしてから止める。停止と非表示では直ちに止め、全員を待機の姿勢へ戻す。時刻と再生の経過時間は残す。シークなどの`reset()`では、待ち・感度・拍を捨てる。
 - 絵と組み立て、描画部（シェーダーのコンパイル・パイプラインの作成・テクスチャの転送）は、最初に表示するときに、裏のスレッドで一度だけ用意する。メインスレッドは止めない。表示タブのカードは同梱の絵を使い、舞台を読み込まない。
 - 用意ができるまでは朝の空の色を表示する。用意が0.5秒を超えたら、空の中央に「舞台を準備しています…」と回転の印を出し、支援技術へは「舞台を準備中」を伝える。リリース構成の用意は0.2〜0.5秒なので、通常は出ない。シェーダーはソースから実行時にコンパイルし、その結果をOSがアプリごとにキャッシュするので、インストールや更新の直後の初回だけ0.1〜0.2秒長くなる。デバッグ構成では絵の組み立てに数秒かかる。Metalや絵が使えないときは、空の色だけを表示する。
-- `MTKView`は止めたままにし、driverが新しい場面を出したときだけ描く。
+- `MTKView`は止めたままにし、driverが新しい場面を出したときだけ描く。LED表示と同じく、描画部が`FrameFollower`でdriverを直接追い、フレームごとにSwiftUIのビューを更新しない。
 
 ## 5. 検証
 
@@ -173,10 +173,11 @@ LCMP_PUPPET_WRITE_THUMBNAIL=1 ./scripts/swift.sh test --disable-automatic-resolu
 
 ### 負荷の測定
 
-読み込みの時間・テクスチャの量・1フレームのCPUとGPUの時間（Macのウィンドウと、iPhoneの横向きの全画面の大きさ）を、リリース構成で測る。
+読み込みの時間・テクスチャの量・1フレームのCPUとGPUの時間（Macのウィンドウと、iPhoneの横向きの全画面の大きさ）を、リリース構成の最適化で測る。テストは内部の型とデバッグ用の入口を使うので、コンパイラーの指定を2つ加える。
 
 ```sh
-LCMP_PUPPET_PERF=1 ./scripts/swift.sh test -c release --disable-automatic-resolution --filter PuppetShowPerformanceTests
+LCMP_PUPPET_PERF=1 ./scripts/swift.sh test -c release --disable-automatic-resolution \
+  -Xswiftc -enable-testing -Xswiftc -DDEBUG --filter PuppetShowPerformanceTests
 ```
 
 ## 6. 参照

@@ -46,7 +46,6 @@ struct RadioCassetteFrame: Equatable {
 /// as the app runs, and reverses with every new track.
 @Observable @MainActor
 public final class RadioCassetteDriver: PlayerVisualizationDriver {
-    static let frameInterval = Duration.milliseconds(33)
     static let dataTimeout = 0.25
     static let maxPending = 64
 
@@ -67,13 +66,11 @@ public final class RadioCassetteDriver: PlayerVisualizationDriver {
     @ObservationIgnored private var lastSequence: UInt64?
     @ObservationIgnored private var lastData = 0.0
     @ObservationIgnored private var lastStep: Double?
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var tickerID = UUID()
-    public var isRunning: Bool { ticker != nil }
+    @ObservationIgnored private let ticker = FrameTicker()
+    public var isRunning: Bool { ticker.isRunning }
     var pendingCount: Int { pending.count }
 
     public init() {}
-    deinit { ticker?.cancel() }
 
     func attach(_ renderer: any RadioCassetteRendering) { self.renderer = renderer; renderer.render(frame) }
 
@@ -101,9 +98,7 @@ public final class RadioCassetteDriver: PlayerVisualizationDriver {
         if let lastSequence, frame.sequence <= lastSequence { return }
         lastSequence = frame.sequence
         let now = VisualizationClock.now()
-        // Wait for the estimated presentation time, as the LED design does; invalid times show at once.
-        var at = frame.timing.estimatedPresentationHostTime ?? now
-        if !at.isFinite || at > now + 2 || at < now - 2 { at = now }
+        let at = frame.showTime(now: now)
         pending.append((at, [RadioCassetteMeter.level(rms: frame.leftRMS), RadioCassetteMeter.level(rms: frame.rightRMS)]))
         if pending.count > Self.maxPending { pending.removeFirst(pending.count - Self.maxPending) }
         updateTicker()
@@ -152,7 +147,7 @@ public final class RadioCassetteDriver: PlayerVisualizationDriver {
     }
 
     private func stop() {
-        tickerID = UUID(); ticker?.cancel(); ticker = nil
+        ticker.stop()
         pending.removeAll(); target = nil; generation = nil; lastSequence = nil; lastStep = nil
         waitingForData = false
         meter.clear()
@@ -162,21 +157,12 @@ public final class RadioCassetteDriver: PlayerVisualizationDriver {
     private var needsClock: Bool { isVisible && activity == .playing }
 
     private func updateTicker() {
-        guard needsClock else { tickerID = UUID(); ticker?.cancel(); ticker = nil; return }
-        guard ticker == nil else { return }
-        let id = UUID(); tickerID = id
-        ticker = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: Self.frameInterval) } catch { return }
-                guard self?.tick(id: id) == true else { return }
-            }
-        }
+        guard needsClock else { ticker.stop(); return }
+        ticker.start { [weak self] in self?.tick() ?? false }
     }
 
-    private func tick(id: UUID) -> Bool {
-        guard tickerID == id else { return false }
+    private func tick() -> Bool {
         step(now: VisualizationClock.now())
-        if !needsClock { ticker = nil; return false }
-        return true
+        return needsClock
     }
 }

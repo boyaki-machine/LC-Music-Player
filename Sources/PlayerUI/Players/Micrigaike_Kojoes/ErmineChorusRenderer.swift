@@ -104,7 +104,6 @@ enum ErmineChorusRenderer {
         }
     }
 
-    /// A small can lamp tied to the beam, shining down on the singers with the voice.
     /// A beam of light as a triangle from the lens, fading toward its far end.
     struct Beam {
         var lens: CGPoint, edgeA: CGPoint, edgeB: CGPoint, end: CGPoint
@@ -161,6 +160,7 @@ enum ErmineChorusRenderer {
         }
     }
 
+    /// Two small can lamps tied to the beam, shining down on the singers with the voice.
     static func drawHungLamps(_ context: GraphicsContext, light rawLight: Double) {
         let light = min(1, max(0, rawLight))
         for ((x, target), beam) in zip(hungLamps, hungBeams(light: light)) {

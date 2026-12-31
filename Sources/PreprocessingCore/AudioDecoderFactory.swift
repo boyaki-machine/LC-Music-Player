@@ -47,10 +47,15 @@ final class AudioFileDecoder: PCMDecoding {
     var isOpen: Bool { file != nil }
     var position: AVAudioFramePosition { file?.framePosition ?? 0 }
     private var file: AVAudioFile?
+    /// The header's sample rate is untrusted. Core Audio opens files claiming 0Hz or several MHz, but an
+    /// engine connected at such a rate raises an exception that ends the app, and a rate near zero
+    /// makes a length no clock can show. Real recordings lie well inside this range.
+    static let sampleRates = 1_000.0...1_536_000
 
     init(url: URL, formats: Set<AudioFormatID>) throws {
         let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
         guard formats.contains(file.fileFormat.streamDescription.pointee.mFormatID),
+              Self.sampleRates.contains(file.processingFormat.sampleRate),
               file.length > 0 else { throw PreprocessingFailure.invalidAudio }
         self.file = file
         processingFormat = file.processingFormat

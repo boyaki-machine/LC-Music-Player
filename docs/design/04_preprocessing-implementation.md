@@ -24,7 +24,7 @@
 
 ```text
 LibraryCore（参照解決・再生順序・設定・取消）
-    ├─ PreprocessingCore（utilityキュー、デコーダ、先頭PCM、全曲測定）
+    ├─ PreprocessingCore（直列キュー、デコーダ、先頭PCM、全曲測定）
     └─ PlaybackCore（準備結果の受領、AVAudioEngine、音声出力）
            └─ AnalysisCore → Player UI内の可視化
 ```
@@ -82,7 +82,7 @@ LibraryCore（参照解決・再生順序・設定・取消）
 - 整数はビット深度のフルスケールで正規化する。値は1サンプルずつ読み取った場合と完全に一致する。その他の形式で必要な浮動小数への変換は、測定用のコピーだけに適用する。
 - `AudioPreprocessor.measure`は再生とは独立したデコーダを使い、8192フレームずつ読む。
 - 非有限のサンプル、読み取りエラー、取消、既知のフレーム長に達しないEOFは完了値にしない。
-- `TrackPeak`は、音源のfingerprint、線形のsample peak、dBFS、読んだフレーム数、サンプルレート、チャンネル数、解析版1を持つ。結果は現在曲・次曲のメモリに加えて専用SQLiteキャッシュへ保存し、ライブラリのJSONへは追加しない。
+- `TrackPeak`は、音源のfingerprint、線形のsample peak、dBFS、読んだフレーム数、サンプルレート、チャンネル数を持つ。結果は現在曲・次曲のメモリに加えて専用SQLiteキャッシュへ保存し、ライブラリのJSONへは追加しない。
 - `LibraryController.peakMeasurement`は、disabled／pending／complete／failedをUIへ提供する。
 - 音声処理側は`currentTrackPeak`を使う。このプロパティは、設定がONで、現在再生のURLと一致し、ファイル識別情報・サイズ・更新日時が一致する完了値だけを返す。未完了・変更済みの値ではnilとなる。MainActor上で設定用の値を取得するAPIであり、ファイル属性を確認するためrender callbackから呼ばない。
 - ゲインの適用は音声処理の担当であり、前処理から音量を操作しない。
@@ -144,7 +144,7 @@ mono/stereo変換、短い曲、gatingの対象がない曲、true-peak補間の
 - バックエンドのisolated deinitで停止・解除を行うため、ビルドにはSwift 6.2以降を使用する。
 - 再生時の解析と可視化の時計・PCMの取得位置・OS音量は、前処理から変更しない。エンジンの作成・グラフの接続は、MainActor上のAudioEngineBackendが担当する。
 - 先頭準備は、初回の曲のI/O時間や、デバイスの開始時間をなくすことを保証しない。
-- `PCMFeeder`の4つの再利用バッファと、PrefixDecoder／ProfileDecoderの有界バッファによる逐次供給を維持し、全曲PCMの保持や別のFIFOを追加しない。
+- `PCMFeeder`の10個の再利用バッファと、PrefixDecoder／ProfileDecoderの有界バッファによる逐次供給を維持し、全曲PCMの保持や別のFIFOを追加しない。
 
 ## 5. 検証
 

@@ -14,15 +14,13 @@ public final class VisualizationDriver {
     @ObservationIgnored public private(set) var presentation = SpectrumPresentation()
     @ObservationIgnored public private(set) var activity: VisualizationActivity = .inactive
     @ObservationIgnored public private(set) var isVisible = false
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var tickerID = UUID()
+    @ObservationIgnored private let ticker = FrameTicker()
     /// When the lamp test started; it runs while visible, whether or not anything plays.
     @ObservationIgnored private var lampTestStart: Double?
-    public var isRunning: Bool { ticker != nil }
+    public var isRunning: Bool { ticker.isRunning }
     var isTestingLamps: Bool { lampTestStart != nil }
 
     public init() {}
-    deinit { ticker?.cancel() }
 
     public func synchronize(activity next: VisualizationActivity, visible: Bool) {
         let old = activity
@@ -37,7 +35,7 @@ public final class VisualizationDriver {
     }
 
     public func reset() {
-        tickerID = UUID(); ticker?.cancel(); ticker = nil
+        ticker.stop()
         presentation.reset(); snapshot = presentation.snapshot; drawTime = VisualizationClock.now()
         updateWaiting()
         if isVisible, activity == .playing { presentation.begin(now: drawTime); updateTicker() }
@@ -86,23 +84,15 @@ public final class VisualizationDriver {
     }
 
     private func updateTicker() {
-        let needed = isVisible && (activity == .playing || isTestingLamps || presentation.hasAfterglow(at: VisualizationClock.now()))
-        guard needed else { tickerID = UUID(); ticker?.cancel(); ticker = nil; return }
-        guard ticker == nil else { return }
-        let id = UUID(); tickerID = id
-        ticker = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .milliseconds(33)) } catch { return }
-                guard self?.step(id: id) == true else { return }
-            }
+        guard needsClock(at: VisualizationClock.now()) else { ticker.stop(); return }
+        ticker.start { [weak self] in
+            guard let self else { return false }
+            publish()
+            return needsClock(at: drawTime)
         }
     }
 
-    private func step(id: UUID) -> Bool {
-        guard tickerID == id else { return false }
-        publish()
-        let needed = isVisible && (activity == .playing || isTestingLamps || presentation.hasAfterglow(at: drawTime))
-        if !needed { ticker = nil }
-        return needed
+    private func needsClock(at now: Double) -> Bool {
+        isVisible && (activity == .playing || isTestingLamps || presentation.hasAfterglow(at: now))
     }
 }
