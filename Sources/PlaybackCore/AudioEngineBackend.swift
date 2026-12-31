@@ -43,29 +43,30 @@ public final class AudioEngineBackend: PlaybackBackend {
     /// The profile of the format an engine reports for the output.
     static func reportedProfile(_ format: AVAudioFormat) throws -> MeasurementProfile {
         #if DEBUG
-        if let engineProfileOverride { return engineProfileOverride }
+        if let reported = outputProfiles.engineProfile { return reported }
         #endif
         return try MeasurementProfile(sampleRate: format.sampleRate, channels: format.channelCount)
     }
     #if DEBUG
-    /// What new engines report in place of the output's format, for tests of an output that changes.
-    static var engineProfileOverride: MeasurementProfile?
+    /// Task-local, so that a test of a changing output does not change it for the tests running beside it.
+    @TaskLocal static var outputProfiles = OutputProfiles()
+    #else
+    private static let outputProfiles = OutputProfiles()
     #endif
-    private static var profileCache: (signature: OutputSignature, profile: MeasurementProfile)?
     /// The kept profile while the signature stays the same; an unknown signature always reads again.
     /// Just after the default output changes, the system already names the new device while a new
     /// engine still reports the old one's format for a few milliseconds. A profile read then does not
     /// match the signature's rate, and is not kept: kept, it would stay wrong as long as the device
     /// plays, and every normalized start would fail on it.
     static func cachedProfile(for signature: OutputSignature?, read: () throws -> MeasurementProfile) throws -> MeasurementProfile {
-        if let cached = profileCache, let signature, cached.signature == signature { return cached.profile }
+        if let cached = outputProfiles.kept, let signature, cached.signature == signature { return cached.profile }
         let profile = try read()
-        profileCache = signature.flatMap { $0.sampleRate == profile.sampleRate ? ($0, profile) : nil }
-        Logger.output.notice("Output profile read: engine \(Int(profile.sampleRate), privacy: .public)Hz \(profile.channels, privacy: .public)ch, output \(Int(signature?.sampleRate ?? 0), privacy: .public)Hz, kept \(profileCache != nil, privacy: .public)")
+        outputProfiles.kept = signature.flatMap { $0.sampleRate == profile.sampleRate ? ($0, profile) : nil }
+        Logger.output.notice("Output profile read: engine \(Int(profile.sampleRate), privacy: .public)Hz \(profile.channels, privacy: .public)ch, output \(Int(signature?.sampleRate ?? 0), privacy: .public)Hz, kept \(outputProfiles.kept != nil, privacy: .public)")
         return profile
     }
     /// Forgets the kept profile, which an engine of the output has just contradicted.
-    static func forgetProfile() { profileCache = nil }
+    static func forgetProfile() { outputProfiles.kept = nil }
     /// The format the graph renders in, from the converter to the main mixer: the output device's
     /// rate, in at most two channels. It connects the main mixer to the output in the device's own
     /// format. A new engine otherwise reports a default format (44.1kHz on a 48kHz Mac) until it
@@ -522,6 +523,16 @@ public final class AudioEngineBackend: PlaybackBackend {
         analysisNode = nil
         processingChain = nil
     }
+}
+
+/// The output profile read last, with the output it was read for.
+@MainActor final class OutputProfiles {
+    var kept: (signature: OutputSignature, profile: MeasurementProfile)?
+    #if DEBUG
+    /// What new engines report in place of the output's format, for tests of an output that changes.
+    var engineProfile: MeasurementProfile?
+    #endif
+    nonisolated init() {}
 }
 
 /// A running engine, with its graph and the render source of its observation node, that a track

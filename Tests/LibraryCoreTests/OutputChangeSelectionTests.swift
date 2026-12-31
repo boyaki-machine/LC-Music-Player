@@ -62,9 +62,8 @@ private actor OutputChangingPreprocessor: AudioPreprocessing {
     /// The reported failure: a profile read in the moment the output changed, kept for the new device,
     /// measured every track for the old format, and every start failed on it. The start forgets it,
     /// the track is measured for the output's real format and plays, and so does the next.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"), .ownOutputProfile)
     func aProfileKeptForTheWrongFormatDoesNotStopPlayback() async throws {
-        AudioEngineBackend.forgetProfile(); defer { AudioEngineBackend.forgetProfile() }
         let fixture = try Fixture(); defer { fixture.cleanup() }
         let a = try audioFile(fixture.root, name: "a.wav", duration: 5), b = try audioFile(fixture.root, name: "b.wav", duration: 5)
         let worker = OutputChangingPreprocessor(changes: 0)
@@ -91,10 +90,8 @@ private actor OutputChangingPreprocessor: AudioPreprocessing {
     /// The reported steps: the output changes while the track plays, which pauses it; the kept profile still
     /// fits its levels, but the new output's engine renders another format. Pressing play once measures the
     /// track for that format and resumes it where it paused.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"), .ownOutputProfile)
     func resumingOnAnotherFormatMeasuresAgainAndPlaysOn() async throws {
-        AudioEngineBackend.forgetProfile()
-        defer { AudioEngineBackend.engineProfileOverride = nil; AudioEngineBackend.forgetProfile() }
         let fixture = try Fixture(); defer { fixture.cleanup() }
         let a = try audioFile(fixture.root, name: "a.wav", duration: 8), b = try audioFile(fixture.root, name: "b.wav", duration: 5)
         let worker = OutputChangingPreprocessor(changes: 0)
@@ -115,7 +112,7 @@ private actor OutputChangingPreprocessor: AudioPreprocessing {
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
         try await wait { playback.state == .paused }
         let paused = playback.currentTime
-        AudioEngineBackend.engineProfileOverride = other
+        AudioEngineBackend.outputProfiles.engineProfile = other
         model.togglePlayPause()
         try await wait { playback.state == .playing && !model.isPreparing }
         #expect(model.error == nil && model.currentIndex == 0 && model.currentTrackMetrics?.profile == other)
@@ -125,10 +122,8 @@ private actor OutputChangingPreprocessor: AudioPreprocessing {
     /// The steps of the second report: the playlist's sweep hears of the new output before the engine stops,
     /// and measures the current track for it. The levels shown then fit the output, but the track still
     /// plays with the old ones, so pressing play prepares it for the output instead of resuming on the old.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"), .ownOutputProfile)
     func aSweepThatMeasuredForTheNewOutputDoesNotMakeTheResumeFail() async throws {
-        AudioEngineBackend.forgetProfile()
-        defer { AudioEngineBackend.engineProfileOverride = nil; AudioEngineBackend.forgetProfile() }
         let fixture = try Fixture(); defer { fixture.cleanup() }
         let a = try audioFile(fixture.root, name: "a.wav", duration: 8), b = try audioFile(fixture.root, name: "b.wav", duration: 5)
         let worker = OutputChangingPreprocessor(changes: 0)
@@ -143,7 +138,7 @@ private actor OutputChangingPreprocessor: AudioPreprocessing {
         try await wait { playback.state == .playing && model.currentIndex == 0 }
         let actual = try #require(playback.normalizationPlan?.profile)
         let other = try MeasurementProfile(sampleRate: actual.sampleRate == 48000 ? 44100 : 48000, channels: actual.channels)
-        AudioEngineBackend.engineProfileOverride = other; AudioEngineBackend.forgetProfile()
+        AudioEngineBackend.outputProfiles.engineProfile = other; AudioEngineBackend.forgetProfile()
         try #require(model.playlistPreprocessing).outputChanged()
         try await wait { model.currentTrackMetrics?.profile == other }
         let engine = try #require((playback.backend as? AudioEngineBackend)?.currentEngine)

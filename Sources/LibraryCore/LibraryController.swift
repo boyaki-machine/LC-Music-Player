@@ -1234,9 +1234,11 @@ extension LibraryController {
             Logger.selection.notice("Preparation ended: the entry was removed or changed")
             return
         }
-        // Read before the old run ends. A track that no longer plays needs no new start.
-        if position == nil, playback.state != .playing { throw CancellationError() }
-        var position = position ?? playback.currentTime
+        // Read before the old run ends. A track that no longer plays needs no new start, and neither does one
+        // at its end, whose finish is on its way: starting there would end it here without the next track.
+        let reached = playback.currentTime
+        if position == nil, playback.state != .playing || reached >= playback.duration { throw CancellationError() }
+        var position = position ?? reached
         if let resume = intent.resume {
             if resume.trackID == track.id, resume.source == ResumeSource(prepared), resume.seconds < prepared.duration { position = resume.seconds }
             else { Logger.selection.notice("Saved position not used: another file or beyond its end"); position = 0 }

@@ -15,18 +15,16 @@ import LibraryCore
         defer { window.orderOut(nil); window.contentView = nil }
         func allViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(allViews) }
         host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
-        let marker = try #require(allViews(host).compactMap { $0 as? QuickTooltip.Marker }.first)
-        #expect(marker.isTooltipEnabled)
+        func found() -> QuickTooltip.Marker? { allViews(host).compactMap { $0 as? QuickTooltip.Marker }.first }
+        try await waitUntil { found()?.isTooltipEnabled == true }
+        let marker = try #require(found())
         window.setContentSize(NSSize(width: 1000, height: 32)); host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(!marker.isTooltipEnabled)
+        try await waitUntil { !marker.isTooltipEnabled }
         marker.beginHover()
         try await Task.sleep(for: .milliseconds(400))
         #expect(marker.panel == nil)
         window.setContentSize(NSSize(width: 100, height: 32)); host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(marker.isTooltipEnabled)
+        try await waitUntil { marker.isTooltipEnabled }
     }
     private func track(_ path: String) -> LibraryTrack {
         LibraryTrack(name: URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent,
@@ -62,10 +60,13 @@ import LibraryCore
         marker.text = "Long Artist — とても長い曲名の末尾まで省略せずに確認できるツールチップの確認用タイトル"
         container.addSubview(marker); window.contentView = container; window.orderFront(nil)
         defer { marker.detach(); window.orderOut(nil); window.contentView = nil }
+        let hovered = ContinuousClock.now
         marker.beginHover()
         try await Task.sleep(for: .milliseconds(100))
-        #expect(marker.panel == nil)
-        try await Task.sleep(for: .milliseconds(320))
+        // On a loaded machine the sleep itself may outlast the delay; the panel is then right.
+        let early = marker.panel
+        if ContinuousClock.now - hovered < .milliseconds(200) { #expect(early == nil) }
+        try await waitUntil { marker.panel != nil }
         let panel = try #require(marker.panel)
         #expect(panel.isVisible && !panel.isKeyWindow && panel.ignoresMouseEvents)
         #expect(panel.parent === window)

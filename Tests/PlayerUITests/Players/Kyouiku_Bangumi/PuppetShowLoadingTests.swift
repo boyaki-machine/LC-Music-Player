@@ -83,10 +83,13 @@ private final class Gate: @unchecked Sendable {
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host; host.layoutSubtreeIfNeeded()
         defer { gate.open(); window.contentView = nil }
+        let shown = ContinuousClock.now
         try await Task.sleep(for: .milliseconds(50))
         #expect(loader.loading)
-        #expect(try covered(host) == 0, "only the sky at first")
-        try await Task.sleep(for: PuppetShowView.preparingDelay + .milliseconds(300))
+        // On a loaded machine the sleep itself may outlast the delay; the notice is then right.
+        let early = try covered(host)
+        if ContinuousClock.now - shown < PuppetShowView.preparingDelay { #expect(early == 0, "only the sky at first") }
+        try await waitUntil { try covered(host) > 0.2 }
         #expect(loader.loading)
         // The notice's dark capsule lies across the middle of the sky.
         let share = try covered(host)

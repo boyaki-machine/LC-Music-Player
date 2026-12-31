@@ -110,8 +110,7 @@ import Testing
         stage.follow(nil, reduceMotion: false, axisLabelSize: 9)
         let kept = stage.frame
         driver.receive(frame(levels: Array(repeating: 0.1, count: 16), sequence: 2))
-        try await Task.sleep(for: .milliseconds(80))
-        #expect(driver.snapshot != kept.snapshot)
+        try await waitUntil { driver.snapshot != kept.snapshot }
         #expect(stage.frame.snapshot == kept.snapshot)
     }
 
@@ -122,11 +121,15 @@ import Testing
         defer { driver.synchronize(activity: .inactive, visible: false) }
         let changes = ChangeCount()
         withObservationTracking { _ = driver.waitingForData } onChange: { changes.add() }
+        let received = ContinuousClock.now
         driver.receive(frame(levels: Array(repeating: 1, count: 16)))
         try await Task.sleep(for: .milliseconds(100))
-        #expect(changes.value == 0 && !driver.waitingForData)
+        // On a loaded machine the sleep itself may outlast the missing interval (250ms); the message is then right.
+        let early = changes.value != 0 || driver.waitingForData
+        if ContinuousClock.now - received < .milliseconds(200) { #expect(!early) }
         // No new frame for longer than the missing interval: the message appears once.
-        try await Task.sleep(for: .milliseconds(400))
+        try await waitUntil { driver.waitingForData }
+        try await Task.sleep(for: .milliseconds(100))
         #expect(driver.waitingForData == driver.snapshot.waitingForData && driver.waitingForData)
         #expect(changes.value == 1)
     }

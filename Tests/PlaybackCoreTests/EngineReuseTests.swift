@@ -5,9 +5,9 @@ import AudioProcessingCore
 import PreprocessingCore
 @testable import PlaybackCore
 
-@Suite(.serialized) @MainActor struct EngineReuseTests {
+@Suite(.serialized, .exclusiveOutput) @MainActor struct EngineReuseTests {
     /// The output profile is read once per output: building an engine to read it costs milliseconds.
-    @Test func outputProfileIsReadAgainOnlyWhenTheOutputChanges() throws {
+    @Test(.ownOutputProfile) func outputProfileIsReadAgainOnlyWhenTheOutputChanges() throws {
         var reads = 0
         func read() throws -> MeasurementProfile { reads += 1; return try MeasurementProfile(sampleRate: 48000, channels: 2) }
         let speaker = OutputSignature(values: ["speaker", "48000"], sampleRate: 48000)
@@ -26,8 +26,7 @@ import PreprocessingCore
 
     /// Just after the default output changes, a new engine still reports the old device's format for a
     /// few milliseconds. A profile read then is used once but not kept, or it would stay wrong for the device.
-    @Test func aProfileThatDisagreesWithTheOutputIsNotKept() throws {
-        AudioEngineBackend.forgetProfile(); defer { AudioEngineBackend.forgetProfile() }
+    @Test(.ownOutputProfile) func aProfileThatDisagreesWithTheOutputIsNotKept() throws {
         var reads = 0, rate = 48000.0
         func read() throws -> MeasurementProfile { reads += 1; return try MeasurementProfile(sampleRate: rate, channels: 2) }
         let headphones = OutputSignature(values: ["headphones", "44100"], sampleRate: 44100)
@@ -40,9 +39,8 @@ import PreprocessingCore
 
     /// A kept profile that the output's engine contradicts at the start is forgotten, so the next
     /// preparation measures for the output's real format and plays.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"), .ownOutputProfile)
     func aStartOnAnotherFormatForgetsTheKeptProfile() async throws {
-        AudioEngineBackend.forgetProfile(); defer { AudioEngineBackend.forgetProfile() }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lcmp-profile-\(UUID()).wav")
         defer { try? FileManager.default.removeItem(at: url) }
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2))
@@ -197,7 +195,7 @@ import PreprocessingCore
 }
 
 /// The next track takes over the running engine of the one before it.
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+@Suite(.serialized, .exclusiveOutput, .enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
 @MainActor struct EngineHandoffTests {
     private func tone(_ root: URL, _ name: String, rate: Double, channels: UInt32, seconds: Int = 3) throws -> URL {
         let url = root.appendingPathComponent(name)
@@ -255,9 +253,12 @@ import PreprocessingCore
         let playback = PlaybackController(); playback.setVolume(0)
         #expect(playback.select(url))
         playback.togglePlayPause()
-        let deadline = ContinuousClock.now + .seconds(5)
-        while playback.state != .finished, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(playback.state == .finished && AudioEngineBackend.hasHandoff)
+        // Read at the end itself: the engine waits a second only, which a loaded run may take to get back here.
+        var left: Bool?
+        playback.onNaturalFinish = { left = AudioEngineBackend.hasHandoff }
+        let deadline = ContinuousClock.now + .seconds(30)
+        while left == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(playback.state == .finished && left == true)
         #expect(playback.select(url))
         playback.togglePlayPause()
         playback.stop()

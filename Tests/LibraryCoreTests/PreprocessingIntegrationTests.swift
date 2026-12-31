@@ -44,8 +44,9 @@ import PlaybackCore
         defer { model.shutdown() }
         #expect(!model.normalizesVolume && !playback.normalizationRequired)
         let list = try #require(model.document.currentPlaylistID)
-        await model.importFiles([try audioFile(fixture.root, name: "n1.wav", duration: 6, peak: 0.8),
-                                 try audioFile(fixture.root, name: "n2.wav", duration: 6, peak: 0.7)], into: list)
+        // Long enough that a loaded run, which may measure for seconds, does not reach the end.
+        await model.importFiles([try audioFile(fixture.root, name: "n1.wav", duration: 30, peak: 0.8),
+                                 try audioFile(fixture.root, name: "n2.wav", duration: 30, peak: 0.7)], into: list)
         model.setNormalizesVolume(true)
         #expect(defaults.bool(forKey: "normalizeVolume"))
         model.playPlaylist(list)
@@ -106,6 +107,34 @@ import PlaybackCore
         model.setNormalizesVolume(true); model.playPlaylist(list); model.stop()
         try await waitFor { refs.scopes.active == 0 && !model.isPreparing }
         #expect(playback.state == .stopped)
+    }
+
+    /// The position reaches the track's end a moment before the end is reported. A start for a changed
+    /// setting that is ready just then gives way to the end, and the next track plays.
+    @Test func aStartReadyAtTheTracksEndGivesWayToTheNextTrack() async throws {
+        let fixture = try Fixture(); defer { fixture.cleanup() }
+        let a = try audioFile(fixture.root, name: "a.wav", duration: 5), b = try audioFile(fixture.root, name: "b.wav", duration: 5)
+        let backend = TestBackend()
+        let playback = PlaybackController(makeBackend: { _ in backend }); playback.setVolume(0)
+        let model = LibraryController(playback: playback, store: MemoryStore(), references: TestReferences(), preprocessingEnabled: true,
+                                      preferences: MemoryPreferences(), preprocessor: AudioPreprocessor())
+        defer { model.shutdown() }
+        let list = try #require(model.document.currentPlaylistID)
+        await model.importFiles([a, b], into: list)
+        model.playPlaylist(list)
+        try await waitFor { playback.state == .playing && !model.isPreparing }
+        // The same track on a backend whose position the test sets.
+        #expect(playback.select(a))
+        playback.togglePlayPause()
+        #expect(playback.state == .playing && playback.duration == backend.duration)
+        backend.currentTime = backend.duration
+        model.setNormalizesVolume(true)
+        #expect(model.isPreparing)
+        try await waitFor { !model.isPreparing }
+        #expect(playback.state == .playing && playback.error == nil && model.error == nil && model.currentIndex == 0)
+        backend.onEvent?(.finished)
+        try await waitFor { model.currentIndex == 1 && playback.state == .playing && !model.isPreparing }
+        #expect(playback.error == nil && playback.normalizationPlan != nil)
     }
 
     @Test func directPlaybackCannotBypassRequiredMeasurement() async throws {

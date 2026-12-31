@@ -8,7 +8,7 @@ import Testing
 @testable import PlaybackCore
 
 /// Opt-in because these tests intentionally send a quiet tone to the current output.
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+@Suite(.serialized, .exclusiveOutput, .enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
 @MainActor
 struct AudioOutputTests {
     @Test(arguments: ["tone.wav", "tone.aiff", "tone-aac.m4a", "tone-alac.m4a", "tone.mp3",

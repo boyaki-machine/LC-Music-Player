@@ -31,14 +31,14 @@ import PlaybackCore
         }
         do {
             let file = try AVAudioFile(forWriting: url, settings: format.settings)
-            for _ in 0..<5 { try file.write(from: buffer) }
+            for _ in 0..<30 { try file.write(from: buffer) }
         }
         let playback = PlaybackController(), presentation = PlayerPresentation()
         let driver = presentation.visualizationDriver
         // Output presentation includes device latency; a fixed 180/350ms sleep can
         // finish while valid frames are still waiting for their presentation time.
         func waitForLitFrame() async throws {
-            let deadline = ContinuousClock.now + .seconds(2)
+            let deadline = ContinuousClock.now + .seconds(30)
             while driver.snapshot.counts.allSatisfy({ $0 == 0 }), ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(10))
             }
@@ -67,35 +67,32 @@ import PlaybackCore
             try #require(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("real-pcm-player.png"))
         }
         playback.togglePlayPause()
-        try await Task.sleep(for: .milliseconds(80))
+        try await waitUntil { driver.activity == .paused }
         let frozen = driver.snapshot.counts
-        #expect(driver.activity == .paused && frozen.contains(where: { $0 > 0 }))
+        #expect(frozen.contains(where: { $0 > 0 }))
         #expect(driver.presentation.pendingCount == 0)
         // OFF cells can still have their documented 200ms tail at pause time.
         // The clock stops after that tail drains, while lit cells stay frozen.
-        try await Task.sleep(for: .milliseconds(220))
-        #expect(!driver.isRunning && driver.snapshot.counts == frozen)
+        try await waitUntil { !driver.isRunning }
+        #expect(driver.snapshot.counts == frozen)
         playback.seek(to: 1)
-        try await Task.sleep(for: .milliseconds(60))
-        #expect(driver.snapshot.counts.allSatisfy { $0 == 0 })
+        try await waitUntil { driver.snapshot.counts.allSatisfy { $0 == 0 } }
         playback.togglePlayPause()
         try await waitForLitFrame()
         #expect(driver.snapshot.counts.contains(where: { $0 > 0 }))
         presentation.visualizationVisible = false
         #expect(!driver.isRunning)
-        try await Task.sleep(for: .milliseconds(60))
-        #expect(playback.analysisConfiguration == nil && playback.state == .playing)
+        try await waitUntil { playback.analysisConfiguration == nil }
+        #expect(playback.state == .playing)
         presentation.visualizationVisible = true
         try await waitForLitFrame()
         #expect(playback.state == .playing && driver.snapshot.counts.contains(where: { $0 > 0 }))
         playback.stop()
-        try await Task.sleep(for: .milliseconds(80))
-        #expect(driver.snapshot.counts.allSatisfy { $0 == 0 } && !driver.isRunning)
+        try await waitUntil { driver.snapshot.counts.allSatisfy { $0 == 0 } && !driver.isRunning }
         playback.togglePlayPause()
         try await Task.sleep(for: .milliseconds(150))
         playback.seek(to: playback.duration - 0.1)
-        try await Task.sleep(for: .milliseconds(500))
-        #expect(playback.state == .finished && driver.snapshot.counts.allSatisfy { $0 == 0 } && !driver.isRunning)
+        try await waitUntil { playback.state == .finished && driver.snapshot.counts.allSatisfy { $0 == 0 } && !driver.isRunning }
     }
 }
 #endif
