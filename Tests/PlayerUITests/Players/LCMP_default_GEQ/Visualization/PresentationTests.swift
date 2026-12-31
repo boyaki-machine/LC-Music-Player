@@ -191,8 +191,7 @@ private func sample(_ id: UUID, _ sequence: UInt64, level: Float = 1,
         #expect(driver?.isRunning == false && driver?.presentation.pendingCount == 0)
         driver?.synchronize(activity: .playing, visible: true)
         driver = nil
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(weakDriver == nil)
+        try await waitUntil { weakDriver == nil }
     }
 
     @Test func controllerInvalidatesOldAnalysisOnStopSeekAndSubscriptionChanges() {

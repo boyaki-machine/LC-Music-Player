@@ -48,19 +48,24 @@ import Testing
     }
 
     @Test func volumeInactivityResetsAndNeverInterruptsTracking() async throws {
-        let model = PlayerPresentation(volumeHideDelay: .milliseconds(80))
+        let delay = Duration.milliseconds(80)
+        let model = PlayerPresentation(volumeHideDelay: delay)
         model.volumeVisible = true
         try await Task.sleep(for: .milliseconds(40))
+        let interaction = ContinuousClock.now
         model.volumeInteraction()
         try await Task.sleep(for: .milliseconds(50))
-        #expect(model.volumeVisible)
+        // On a loaded machine the sleep itself may outlast the delay; hiding is then right.
+        let visible = model.volumeVisible
+        if ContinuousClock.now - interaction < delay { #expect(visible) }
+        model.volumeVisible = true
         model.trackVolume(true)
         try await Task.sleep(for: .milliseconds(120))
         model.volumeInteraction()
+        try await Task.sleep(for: .milliseconds(120))
         #expect(model.volumeVisible)
         model.trackVolume(false)
-        try await Task.sleep(for: .milliseconds(120))
-        #expect(!model.volumeVisible)
+        try await waitUntil { !model.volumeVisible }
         model.volumeVisible = true; model.closeOverlays()
         model.volumeVisible = true; model.trackVolume(true)
         try await Task.sleep(for: .milliseconds(120))

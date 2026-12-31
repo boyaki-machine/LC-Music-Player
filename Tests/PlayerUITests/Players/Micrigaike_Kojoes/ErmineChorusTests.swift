@@ -457,8 +457,7 @@ import Testing
         #expect(driver?.isRunning == true)
         driver?.synchronize(activity: .paused, visible: true)
         #expect(driver?.isRunning == true && driver?.pendingCount == 0) // settling into the idle pose
-        try await Task.sleep(for: .seconds(ErmineChorusDriver.settleSeconds + 0.3))
-        #expect(driver?.isRunning == false)
+        try await waitUntil { driver?.isRunning == false }
         #expect(driver?.drawings.allSatisfy { $0.frame.face.mouth == .closed } == true)
         driver?.synchronize(activity: .playing, visible: true)
         #expect(driver?.isRunning == true)
@@ -468,8 +467,7 @@ import Testing
         driver?.synchronize(activity: .inactive, visible: true)
         #expect(driver?.isRunning == false && driver?.drawings.allSatisfy { $0.pose == ErmineKeyName.idleA.key } == true)
         driver = nil
-        try await Task.sleep(for: .milliseconds(80))
-        #expect(weakDriver == nil)
+        try await waitUntil { weakDriver == nil }
     }
 
     @Test func designChoiceIsStoredAndSwitchingStopsTheOtherClock() {

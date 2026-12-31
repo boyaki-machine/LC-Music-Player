@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import PlaybackCore
 
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
+@Suite(.serialized, .exclusiveOutput, .enabled(if: ProcessInfo.processInfo.environment["LCMP_TEST_AUDIO_OUTPUT"] == "1"))
 @MainActor struct AnalysisLifetimeTests {
     @Test func replacesAnalysisQueuesWhileEngineRenders() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lcmp-render-lifetime-\(UUID()).wav")

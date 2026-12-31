@@ -569,20 +569,25 @@ func vocalMap(register: VocalMap.Register, median: UInt8, note: UInt8? = nil, ph
         var driver: PuppetShowDriver? = PuppetShowDriver()
         weak let weakDriver = driver
         driver?.synchronize(activity: .playing, visible: true)
-        driver?.receive(frame(levels: Array(repeating: 0.8, count: 16)))
-        try await Task.sleep(for: .milliseconds(200))
+        // The clock advances the show by itself.
+        try await waitUntil { (driver?.showTime ?? 0) > 0 }
         #expect(driver?.isRunning == true)
+        // The music moves the puppets. Stepped here: a loaded run may hold the clock back until the data is too old.
+        driver?.receive(frame(levels: Array(repeating: 0.8, count: 16)))
+        let now = VisualizationClock.now()
+        for k in 0..<6 { driver?.step(now: now + Double(k) * 0.033) }
+        #expect(driver?.directors.allSatisfy(\.isSettled) == false)
+        driver?.receive(frame(levels: Array(repeating: 0.8, count: 16)))
+        #expect(driver?.pendingCount == 1)   // dropped by the pause
         driver?.synchronize(activity: .paused, visible: true)
         #expect(driver?.isRunning == true && driver?.pendingCount == 0)   // settling
-        try await Task.sleep(for: .seconds(PuppetShowDriver.settleSeconds + 0.3))
-        #expect(driver?.isRunning == false)
+        try await waitUntil { driver?.isRunning == false }
         driver?.synchronize(activity: .playing, visible: true)
         #expect(driver?.isRunning == true)
         driver?.synchronize(activity: .playing, visible: false)
         #expect(driver?.isRunning == false)
         driver = nil
-        try await Task.sleep(for: .milliseconds(80))
-        #expect(weakDriver == nil)
+        try await waitUntil { weakDriver == nil }
     }
 
     @Test func beatsComeFromAReplaceableSourceAndOnlyCountUp() {
